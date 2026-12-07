@@ -7,6 +7,7 @@ const PORT = process.env.PORT || 3000;
 const SEHIR = "İstanbul", LAT = 41.0082, LON = 28.9784;
 const API = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}` +
   `&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m` +
+  `&hourly=temperature_2m,weather_code` +
   `&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Europe%2FIstanbul&forecast_days=5`;
 
 // WMO hava kodu -> Türkçe açıklama + simge
@@ -27,36 +28,75 @@ function durum(c) {
 }
 const GUN = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
 
-// Veriyi çek (15 dakikada bir tazele, telefon her açıldığında yeniden çekmesin)
-let cache = null, cacheAt = 0;
+// Veriyi çek — hatalı/eksik yanıtı yakala, 8 sn zaman aşımı koy
 function cek() {
   return new Promise((res, rej) => {
     if (process.env.TEST_DATA) return res(JSON.parse(process.env.TEST_DATA)); // sadece deneme için
-    https.get(API, { headers: { "User-Agent": "hava-durumu" } }, (r) => {
-      let d = ""; r.on("data", (c) => d += c);
-      r.on("end", () => { try { res(JSON.parse(d)); } catch (e) { rej(e); } });
-    }).on("error", rej);
+    const r = https.get(API, { headers: { "User-Agent": "Mozilla/5.0 hava-durumu", "Accept": "application/json" } }, (resp) => {
+      let d = ""; resp.on("data", (c) => d += c);
+      resp.on("end", () => {
+        let j;
+        try { j = JSON.parse(d); } catch { return rej(new Error("Yanıt okunamadı (HTTP " + resp.statusCode + ")")); }
+        if (resp.statusCode !== 200 || j.error) return rej(new Error(j.reason || ("Servis hatası HTTP " + resp.statusCode)));
+        res(j);
+      });
+    });
+    r.on("error", rej);
+    r.setTimeout(8000, () => r.destroy(new Error("Zaman aşımı (8 sn)")));
   });
 }
+// 15 dakika önbellek; yeni çekiş başarısız olursa son iyi veriyi kullan
+let cache = null, cacheAt = 0;
 async function veri() {
   if (cache && Date.now() - cacheAt < 15 * 60e3) return cache;
-  cache = await cek(); cacheAt = Date.now(); return cache;
+  try { const j = await cek(); cache = j; cacheAt = Date.now(); return j; }
+  catch (e) { if (cache) return cache; throw e; }
 }
 
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 
 function sayfa(d) {
-  const c = d.current, dj = d.daily;
-  const [ad, sim] = durum(c.weather_code);
+  const c = d.current, dj = d.daily || { time: [] };
   const saat = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+
+  // Büyük "şu an" kartı (veri varsa)
+  let kart;
+  if (c && typeof c.temperature_2m === "number") {
+    const [ad, sim] = durum(c.weather_code);
+    kart = `<div class="kart">
+  <div class="sim">${sim}</div>
+  <div class="derece">${Math.round(c.temperature_2m)}°</div>
+  <div class="ad">${esc(ad)}</div>
+  <div class="alt">Hissedilen ${Math.round(c.apparent_temperature)}° &nbsp;•&nbsp; Nem %${c.relative_humidity_2m}<br>Rüzgar ${Math.round(c.wind_speed_10m)} km/s</div>
+</div>`;
+  } else {
+    kart = `<div class="kart"><div class="ad">Şu anki değer alınamadı</div><div class="alt">Günlük tahmin aşağıda</div></div>`;
+  }
+
+  // Saatlik (önümüzdeki 8 saat)
+  let saatlik = "";
+  if (d.hourly && d.hourly.time) {
+    const ht = d.hourly.time, htemp = d.hourly.temperature_2m, hcode = d.hourly.weather_code;
+    const simdi = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Istanbul" }).slice(0, 13).replace(" ", "T");
+    let bas = 0;
+    for (let i = 0; i < ht.length; i++) { if (ht[i].slice(0, 13) >= simdi) { bas = i; break; } }
+    for (let i = bas; i < Math.min(bas + 8, ht.length); i++) {
+      const [, hsim] = durum(hcode[i]);
+      saatlik += `<tr><td class="g">${ht[i].slice(11, 16)}</td><td class="s">${hsim}</td><td class="mx">${Math.round(htemp[i])}°</td></tr>`;
+    }
+  }
+
+  // 5 günlük tablo
   let gunler = "";
-  for (let i = 0; i < dj.time.length; i++) {
+  const n = (dj.time || []).length;
+  for (let i = 0; i < n; i++) {
     const g = new Date(dj.time[i] + "T12:00:00");
     const [gad, gsim] = durum(dj.weather_code[i]);
     const isim = i === 0 ? "Bugün" : GUN[g.getDay()];
     gunler += `<tr><td class="g">${isim}</td><td class="s">${gsim}</td><td class="d">${esc(gad)}</td>` +
       `<td class="mx">${Math.round(dj.temperature_2m_max[i])}°</td><td class="mn">${Math.round(dj.temperature_2m_min[i])}°</td></tr>`;
   }
+
   return `<!DOCTYPE html><html lang="tr"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="refresh" content="1800">
@@ -80,16 +120,14 @@ tr:first-child td{border-top:0}
 .mx{color:#ffd37a;font-weight:bold;text-align:right}
 .mn{color:#9fc3e0;text-align:right;padding-right:12px}
 .not{font-size:11px;color:#7fa8c9;margin-top:10px}
+.bas{font-size:14px;color:#9fc3e0;text-align:left;margin:12px 2px 5px;font-weight:bold}
 </style></head><body>
 <div class="sehir">${esc(SEHIR)}</div>
 <div class="saat">Güncelleme: ${saat}</div>
-<div class="kart">
-  <div class="sim">${sim}</div>
-  <div class="derece">${Math.round(c.temperature_2m)}°</div>
-  <div class="ad">${esc(ad)}</div>
-  <div class="alt">Hissedilen ${Math.round(c.apparent_temperature)}° &nbsp;•&nbsp; Nem %${c.relative_humidity_2m}<br>Rüzgar ${Math.round(c.wind_speed_10m)} km/s</div>
-</div>
-<table>${gunler}</table>
+${kart}
+${saatlik ? `<div class="bas">Saatlik</div><table>${saatlik}</table>` : ""}
+<div class="bas">5 Günlük</div>
+<table>${gunler || '<tr><td>Tahmin alınamadı</td></tr>'}</table>
 <div class="not">Sayfa 30 dakikada bir kendini yeniler.</div>
 </body></html>`;
 }

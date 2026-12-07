@@ -1,0 +1,52 @@
+<!DOCTYPE html><html lang="tr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tetris</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#10131a;color:#fff;font-family:Arial,sans-serif;text-align:center;padding:6px;-webkit-user-select:none;user-select:none}
+h1{font-size:17px;margin:4px 0;letter-spacing:2px}
+#ust{font-size:15px;margin-bottom:5px}
+#board{display:inline-block;background:#000;border:2px solid #2a3550;line-height:0;position:relative}
+.row{font-size:0}
+.row i{display:inline-block;width:15px;height:15px;border:1px solid #171b24}
+.btns{margin-top:8px}
+.btns button{width:48px;height:42px;font-size:18px;margin:2px;border:0;border-radius:8px;background:#2a3a52;color:#fff}
+.not{font-size:11px;color:#8aa6bd;margin-top:9px;line-height:1.6}
+a{color:#9fc3e0;text-decoration:none}
+#bitti{position:absolute;left:0;right:0;top:40%;background:rgba(0,0,0,.85);padding:14px;font-size:15px;display:none}
+#bitti button{margin-top:10px;padding:8px 16px;font-size:15px;border:0;border-radius:8px;background:#1f8a4c;color:#fff}
+</style></head><body>
+<h1>T E T R I S</h1>
+<div id="ust">Puan: <b id="skor">0</b></div>
+<div id="board"><div id="bitti"></div></div>
+<div class="btns">
+<button onclick="hamle(-1)">&#9664;</button>
+<button onclick="dondur()">&#8635;</button>
+<button onclick="hamle(1)">&#9654;</button>
+<button onclick="indir()">&#9660;</button>
+<button onclick="birak()">&#10515;</button>
+</div>
+<div class="not">Tuşlar: &#9664;&#9654; veya 4/6 = sağ-sol &nbsp;·&nbsp; yukarı/2 = döndür<br>aşağı/8 = indir &nbsp;·&nbsp; 0/Enter = bırak<br><a href="/">&#8962; Uygulamalar menüsü</a></div>
+<script>
+var W=10,H=16,bo=[],cells=[];
+var board=document.getElementById("board"),bittiKutu=document.getElementById("bitti");
+function bosSatir(){var a=[];for(var i=0;i<W;i++)a.push(0);return a;}
+for(var y=0;y<H;y++){var row=document.createElement("div");row.className="row";cells[y]=[];bo[y]=bosSatir();for(var x=0;x<W;x++){var c=document.createElement("i");row.appendChild(c);cells[y][x]=c;}board.insertBefore(row,bittiKutu);}
+var SHAPES={I:[[1,1,1,1]],O:[[1,1],[1,1]],T:[[0,1,0],[1,1,1]],S:[[0,1,1],[1,1,0]],Z:[[1,1,0],[0,1,1]],J:[[1,0,0],[1,1,1]],L:[[0,0,1],[1,1,1]]};
+var COL={I:"#2ab7d6",O:"#d6c62a",T:"#a24bd6",S:"#3cd66b",Z:"#d64b4b",J:"#4b6bd6",L:"#d6904b"};
+var keys=[];for(var kk in SHAPES)keys.push(kk);
+var cur,cx,cy,ccol,skor=0,bitti=false,timer,hiz=620;
+function yeni(){var k=keys[Math.floor(Math.random()*keys.length)];cur=[];for(var i=0;i<SHAPES[k].length;i++)cur.push(SHAPES[k][i].slice());ccol=COL[k];cx=Math.floor((W-cur[0].length)/2);cy=0;if(carp(cur,cx,cy)){oyunBitti();}}
+function carp(sh,px,py){for(var y=0;y<sh.length;y++)for(var x=0;x<sh[y].length;x++){if(sh[y][x]){var nx=px+x,ny=py+y;if(nx<0||nx>=W||ny>=H)return true;if(ny>=0&&bo[ny][nx])return true;}}return false;}
+function sabitle(){for(var y=0;y<cur.length;y++)for(var x=0;x<cur[y].length;x++){if(cur[y][x]){var ny=cy+y,nx=cx+x;if(ny>=0)bo[ny][nx]=ccol;}}temizle();yeni();ciz();}
+function temizle(){for(var y=H-1;y>=0;y--){var dolu=true;for(var x=0;x<W;x++){if(!bo[y][x]){dolu=false;break;}}if(dolu){bo.splice(y,1);bo.unshift(bosSatir());skor+=10;document.getElementById("skor").textContent=skor;y++;}}}
+function hamle(d){if(bitti)return;if(!carp(cur,cx+d,cy)){cx+=d;ciz();}}
+function dondur(){if(bitti)return;var r=[];for(var x=0;x<cur[0].length;x++){r[x]=[];for(var y=cur.length-1;y>=0;y--)r[x].push(cur[y][x]);}if(!carp(r,cx,cy)){cur=r;ciz();}}
+function indir(){if(bitti)return;if(!carp(cur,cx,cy+1)){cy++;ciz();}else sabitle();}
+function birak(){if(bitti)return;while(!carp(cur,cx,cy+1))cy++;sabitle();}
+function ciz(){for(var y=0;y<H;y++)for(var x=0;x<W;x++)cells[y][x].style.background=bo[y][x]||"#13161f";if(!bitti)for(var y=0;y<cur.length;y++)for(var x=0;x<cur[y].length;x++){if(cur[y][x]){var ny=cy+y,nx=cx+x;if(ny>=0&&ny<H&&nx>=0&&nx<W)cells[ny][nx].style.background=ccol;}}}
+function oyunBitti(){bitti=true;if(timer)clearInterval(timer);bittiKutu.innerHTML="Oyun bitti!<br>Puan: "+skor+"<br><button onclick=\"location.reload()\">Tekrar oyna</button>";bittiKutu.style.display="block";}
+document.addEventListener("keydown",function(e){var k=e.key;if(k==="ArrowLeft"||k==="4")hamle(-1);else if(k==="ArrowRight"||k==="6")hamle(1);else if(k==="ArrowUp"||k==="2"||k==="5")dondur();else if(k==="ArrowDown"||k==="8")indir();else if(k==="Enter"||k==="0")birak();else return;if(e.preventDefault)e.preventDefault();});
+yeni();ciz();timer=setInterval(indir,hiz);
+</script>
+</body></html>
