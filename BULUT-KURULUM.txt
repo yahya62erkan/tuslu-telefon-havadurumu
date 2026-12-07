@@ -64,7 +64,10 @@ GEMINI SOHBET ICIN API ANAHTARI (menudeki "Gemini Sohbet")
 ---------------------------------------------------------------
 Gemini sohbetin calismasi icin Google'dan UCRETSIZ bir anahtar lazim:
 1) aistudio.google.com/app/apikey adresine gir, Google hesabinla gir.
-2) "Create API key" / "Get API key" bas. Sana uzun bir kod verir, kopyala.
+   (Google hesabinin dogum tarihi 18+ olmali; degilse myaccount.google.com'dan
+    gercek dogum tarihini duzelt.)
+2) "Get API key" / "Create API key" bas. Sana uzun bir kod verir (AIza... diye
+   baslar), KOPYALA.
 3) Render panelinde servisine gir > sol menu "Environment" > "Add Environment
    Variable":
         KEY   = GEMINI_API_KEY
