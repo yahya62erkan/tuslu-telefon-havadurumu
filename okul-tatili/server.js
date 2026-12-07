@@ -168,7 +168,7 @@ function govde(req) {
   return new Promise((res) => { let d = ""; req.on("data", (c) => { d += c; if (d.length > 1e4) req.destroy(); }); req.on("end", () => res(d)); });
 }
 
-http.createServer(async (req, res) => {
+const handler = async (req, res) => {
   const u = url.parse(req.url).pathname;
   const html = (s, code = 200) => { res.writeHead(code, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" }); res.end(s); };
   if (u === "/favicon.ico") { res.writeHead(204); return res.end(); }
@@ -188,4 +188,6 @@ http.createServer(async (req, res) => {
     return html(yonetSayfa(""));
   }
   html(anaSayfa());
-}).listen(PORT, () => console.log(`Okul Tatili çalışıyor: http://localhost:${PORT}`));
+};
+if (require.main === module) http.createServer(handler).listen(PORT, () => console.log(`Okul Tatili calisiyor: http://localhost:${PORT}`));
+else module.exports = handler;

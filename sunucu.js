@@ -1,28 +1,24 @@
-// Ön kapı: iki uygulamayı (hava-durumu + okul-tatili) tek adres altında birleştirir.
-//  /            -> menü (iki büyük düğme)
-//  /hava/...    -> hava-durumu sunucusuna gider (port 3000)
-//  /okul/...    -> okul-tatili sunucusuna gider (port 3001)
-// Uygulamaların kendi dosyaları hiç değişmez; bu dosya sadece önlerine bir kapı koyar.
-const http = require("http"), path = require("path"), { spawn } = require("child_process");
+// Ön kapı — iki uygulamayı TEK işlemde birleştirir (alt port yok, bulut dostu).
+//  /         -> menü (iki büyük düğme)
+//  /hava/... -> hava-durumu uygulaması
+//  /okul/... -> okul-tatili uygulaması
+const http = require("http"), path = require("path");
 
 // Bulutta (Render vb.) process.env.PORT gelir; evde FRONT_PORT ya da 8080.
 const FRONT = process.env.PORT || process.env.FRONT_PORT || 8080;
 
+const havaHandler = require(path.join(__dirname, "hava-durumu", "server.js"));
+const okulHandler = require(path.join(__dirname, "okul-tatili", "server.js"));
+
 const APPS = {
-  hava: { port: 3000, ad: "Hava Durumu", sim: "🌤️", renk: "#164a73", klasor: "hava-durumu" },
-  okul: { port: 3001, ad: "Okul Tatili", sim: "🏫", renk: "#1b3447", klasor: "okul-tatili" },
+  hava: { ad: "Hava Durumu", sim: "🌤️", renk: "#164a73", fn: havaHandler },
+  okul: { ad: "Okul Tatili", sim: "🏫", renk: "#1b3447", fn: okulHandler },
 };
 
-// İki uygulama sunucusunu başlat
-const kids = [];
-for (const k of Object.keys(APPS)) {
-  const s = spawn(process.execPath, [path.join(__dirname, APPS[k].klasor, "server.js")],
-    { stdio: "inherit", env: { ...process.env, PORT: APPS[k].port } });
-  kids.push(s);
+function menuCubugu() {
+  return `<div style="text-align:center;padding:6px"><a href="/" style="color:#9fc3e0;font-size:13px;text-decoration:none">&#8962; Uygulamalar</a></div>`;
 }
-process.on("SIGINT", () => { for (const k of kids) try { k.kill(); } catch {} process.exit(0); });
 
-// Menü sayfası
 function menu() {
   let btn = "";
   for (const k of Object.keys(APPS)) {
@@ -46,46 +42,48 @@ ${btn}
 </body></html>`;
 }
 
-// Bir uygulamaya aktar (ve sayfadaki /... bağlantılarını o uygulamanın altına çevir)
-function aktar(req, res, app, prefix, yol) {
-  const opt = { host: "127.0.0.1", port: app.port, method: req.method, path: yol,
-    headers: { ...req.headers, host: "127.0.0.1:" + app.port } };
-  const pr = http.request(opt, (br) => {
-    const ct = br.headers["content-type"] || "";
-    if (/text\/html/i.test(ct)) {
-      const parcalar = [];
-      br.on("data", (c) => parcalar.push(c));
-      br.on("end", () => {
-        let h = Buffer.concat(parcalar).toString("utf8");
-        // href="/..", action="/..", src="/.."  ->  prefix ekle (ör. /yonet -> /okul/yonet)
-        h = h.replace(/(href|action|src)="\/(?!\/)/g, `$1="${prefix}/`);
-        // Menüye dönüş düğmesi ekle (sayfanın en üstüne)
-        h = h.replace(/<body[^>]*>/i, (m) => m +
-          `<div style="text-align:center;padding:6px"><a href="/" style="color:#9fc3e0;font-size:13px;text-decoration:none">&#8962; Uygulamalar</a></div>`);
-        const head = { ...br.headers }; delete head["content-length"];
-        res.writeHead(br.statusCode, head);
-        res.end(h);
-      });
-    } else {
-      res.writeHead(br.statusCode, br.headers);
-      br.pipe(res);
+// Uygulamayı çağır; cevabı yakala, HTML ise /... bağlantılarına önek ekle + menü çubuğu koy.
+function calistir(req, res, app, prefix) {
+  req.url = req.url.slice(prefix.length) || "/"; // /okul/yonet -> /yonet
+  const parcalar = [];
+  let headArgs = null, isHtml = false;
+  const gercekEnd = res.end.bind(res), gercekWriteHead = res.writeHead.bind(res);
+  res.writeHead = (code, h2) => {
+    headArgs = [code, h2 || {}];
+    const ct = (h2 && (h2["Content-Type"] || h2["content-type"])) || "";
+    isHtml = /text\/html/i.test(ct);
+    return res;
+  };
+  res.write = (c) => { if (c) parcalar.push(Buffer.from(c)); return true; };
+  res.end = (c) => {
+    if (c) parcalar.push(Buffer.from(c));
+    let govde = Buffer.concat(parcalar);
+    if (isHtml) {
+      let h = govde.toString("utf8");
+      h = h.replace(/(href|action|src)="\/(?!\/)/g, `$1="${prefix}/`);
+      h = h.replace(/<body[^>]*>/i, (m) => m + menuCubugu());
+      govde = Buffer.from(h);
+      const hd = { ...(headArgs ? headArgs[1] : {}) };
+      delete hd["Content-Length"]; delete hd["content-length"];
+      gercekWriteHead(headArgs ? headArgs[0] : 200, hd);
+    } else if (headArgs) {
+      gercekWriteHead(headArgs[0], headArgs[1]);
     }
+    gercekEnd(govde);
+  };
+  Promise.resolve(app.fn(req, res)).catch((e) => {
+    try { gercekWriteHead(500, { "Content-Type": "text/html; charset=utf-8" }); } catch {}
+    try { gercekEnd("Hata: " + (e && e.message || e)); } catch {}
   });
-  pr.on("error", () => { res.writeHead(502, { "Content-Type": "text/html; charset=utf-8" });
-    res.end("Uygulama açılıyor, birkaç saniye sonra sayfayı yenile."); });
-  req.pipe(pr);
 }
 
 http.createServer((req, res) => {
   if (req.url === "/favicon.ico") { res.writeHead(204); return res.end(); }
   const seg = req.url.replace(/^\//, "").split(/[\/?]/)[0];
-  if (APPS[seg]) {
-    const yol = req.url.slice(1 + seg.length) || "/"; // /hava/... -> /...
-    return aktar(req, res, APPS[seg], "/" + seg, yol);
-  }
+  if (APPS[seg]) return calistir(req, res, APPS[seg], "/" + seg);
   if (req.url === "/" || req.url === "") {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     return res.end(menu());
   }
   res.writeHead(302, { Location: "/" }); res.end();
-}).listen(FRONT, () => console.log(`Ön kapı çalışıyor: http://localhost:${FRONT}  (menü + iki uygulama)`));
+}).listen(FRONT, () => console.log(`Çalışıyor: http://localhost:${FRONT}  (menü + hava + okul, tek işlem)`));

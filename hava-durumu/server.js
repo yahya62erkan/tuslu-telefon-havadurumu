@@ -100,7 +100,7 @@ function hata(mesaj) {
 <body><div class="k"><h2>Hava durumu alınamadı</h2><p style="color:#cfe4f5;margin-top:10px">${esc(mesaj)}</p><p style="color:#7fa8c9;margin-top:14px;font-size:13px">İnternet bağlantısını kontrol et. Sayfa birazdan kendini yeniler.</p></div></body></html>`;
 }
 
-http.createServer(async (req, res) => {
+const handler = async (req, res) => {
   if (req.url === "/favicon.ico") { res.writeHead(204); return res.end(); }
   try {
     const d = await veri();
@@ -110,4 +110,6 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     res.end(hata(e.message || "Bilinmeyen hata"));
   }
-}).listen(PORT, () => console.log(`Hava Durumu çalışıyor: http://localhost:${PORT}`));
+};
+if (require.main === module) http.createServer(handler).listen(PORT, () => console.log(`Hava Durumu calisiyor: http://localhost:${PORT}`));
+else module.exports = handler;
