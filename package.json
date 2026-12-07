@@ -1,0 +1,12 @@
+{
+  "name": "telefon-uygulamalari",
+  "version": "1.0.0",
+  "description": "Hava Durumu + Okul Tatili - tuslu telefon icin tek adres",
+  "main": "sunucu.js",
+  "scripts": {
+    "start": "node sunucu.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

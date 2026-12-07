@@ -1,0 +1,69 @@
+BEDAVA BULUT SUNUCUYA KURULUM (7/24 acik, bilgisayar gerekmez)
+===============================================================
+
+Amac: Uygulamayi bedava bir bulut sunucuya koyariz. Sana KALICI bir adres verir
+(or. https://caner-telefon.onrender.com). Telefona bir kere yazarsin, bir daha
+degismez. Bilgisayarin kapali olsa bile calisir.
+
+Toplam ~10 dakika, tamamen ucretsiz, kredi karti gerekmez.
+Iki hesap acacaksin: GitHub (dosyalari koymak icin) + Render (calistirmak icin).
+
+---------------------------------------------------------------
+ADIM 1 — Dosyalari GitHub'a yukle
+---------------------------------------------------------------
+1) github.com adresine gir, ucretsiz uye ol (varsa giris yap).
+2) Sag ustte "+" > "New repository".
+3) Repository name: telefon   (istedigin adi yaz)
+   "Public" secili olsun. "Create repository" bas.
+4) Acilan sayfada "uploading an existing file" baglantisina tikla.
+5) Bu klasordeki HER SEYI surukleyip birak (ya da "choose your files"):
+      package.json, sunucu.js, baslat.js, BENI-OKU.txt, AYAR.txt,
+      hava-durumu (klasor), okul-tatili (klasor)
+   NOT: Klasorleri de surukle; GitHub ic dosyalari korur.
+6) Altta "Commit changes" bas. Dosyalar yuklendi.
+
+---------------------------------------------------------------
+ADIM 2 — Render'da calistir
+---------------------------------------------------------------
+1) render.com adresine gir, "Get Started" / ucretsiz uye ol.
+   (En kolayi: "Sign in with GitHub" ile gir — iki hesap baglanir.)
+2) Panelde "New +" > "Web Service".
+3) Az once olusturdugun "telefon" repo'sunu sec ("Connect").
+   (Gorunmuyorsa "Configure account" ile GitHub erisimi ver.)
+4) Ayarlar (cogu otomatik dolar):
+      Name:            telefon   (adres bu olur: telefon-xxxx.onrender.com)
+      Region:          Frankfurt (sana en yakini)
+      Build Command:   (bos birak)
+      Start Command:   node sunucu.js
+      Instance Type:   Free
+5) En altta "Create Web Service" bas. 1-2 dakika kurar.
+6) Yesil "Live" yazinca, ustteki adres senin KALICI adresin:
+      https://telefon-xxxx.onrender.com
+   Bu adresi telefona yaz. Bir daha degismez.
+
+---------------------------------------------------------------
+TELEFONDA
+---------------------------------------------------------------
+- Yukaridaki onrender.com adresini tarayiciya yaz > menu cikar.
+- Tarayici menusunden "Yer imlerine ekle / Ana ekrana ekle" de.
+- Kar tatili isaretlemek icin: adresin sonuna /okul/yonet yaz, sifre: 1234.
+
+---------------------------------------------------------------
+BILMEN GEREKEN 2 SEY (durustce)
+---------------------------------------------------------------
+1) UYKU: Bedava Render, uzun sure kimse acmazsa sunucuyu uykuya alir. O yuzden
+   gun icinde ilk acilis ~30 saniye yavas olabilir; sonra hizli. (Para odemeden
+   bunun tam cozumu yok; is gormeye yeter.)
+2) KAR TATILI SIFIRLANMASI: Sunucu yeniden baslayinca (or. yeni dosya yukleyince)
+   isaretledigin kar tatili sifirlanabilir. Kar tatili nadir ve 1-2 gunluk oldugu
+   icin, gerekince /okul/yonet'ten tekrar isaretlemen 10 saniye surer.
+   Hava durumu bundan hic etkilenmez.
+
+---------------------------------------------------------------
+TATIL TARIHLERINI DEGISTIRMEK
+---------------------------------------------------------------
+GitHub'da repo > okul-tatili > tatiller.json dosyasini ac > kalem (edit) ikonu >
+tarihleri duzelt > "Commit changes". Render birkac dakikada kendini gunceller.
+
+Baska bedava secenekler de var (Railway, Koyeb...) ama Render en kolayi.
+Sorun olursa bana adimi ve hatayi yaz, birlikte cozeriz.

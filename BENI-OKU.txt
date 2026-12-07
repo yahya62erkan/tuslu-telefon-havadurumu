@@ -1,0 +1,46 @@
+TELEFON UYGULAMALARI — Hava Durumu + Okul Tatili (tek adres)
+============================================================
+
+NE YAPAR:
+  Bu bilgisayardaki sunucu, telefona hazir sayfa gonderir. Telefona HICBIR SEY
+  kurulmaz (tuslu telefona uygulama kurulamaz). Telefon sadece tarayicidan tek
+  bir adres acar; karsina MENU cikar: "Hava Durumu" ve "Okul Tatili".
+
+CALISTIRMA:
+  1) "baslat.bat" dosyasina cift tikla. (Node.js kurulu olmali: nodejs.org > LTS)
+  2) Acilan siyah pencerede ADRES cikar. O adresi telefonun tarayicisina yaz.
+  3) Pencereyi KAPATMA (kapatinca adres de kapanir).
+
+ADRES NEDEN DEGISIYORDU / KALICI ADRES:
+  Varsayilan gecici adres her acilista DEGISIR. Telefona her seferinde yeni adres
+  yazmamak icin KALICI adres kur:
+     -> "AYAR.txt" dosyasini ac, icindeki adimlari izle (ngrok, ucretsiz, 5 dk).
+     -> Doldurunca adres HEP AYNI olur. Telefona bir kere yaz, yer imine ekle;
+        sunucuyu kapatip acsan bile ayni adresten girersin.
+  Ayni evde/WiFi'daysan zaten yerel adres (192.168.x.x:8080) sabittir, onu da
+  kullanabilirsin (mobil veride calismaz, sadece ayni WiFi).
+
+TELEFONDA "UYGULAMA" GIBI:
+  Cogu telefonda adresi actiktan sonra menuden "Yer imlerine ekle" / "Ana ekrana
+  ekle" diyebilirsin. Boylece tek dokunusla acilir — uygulama gibi.
+
+ICINDEKILER:
+  * Hava Durumu: Istanbul, 5 gunluk. 30 dk'da bir kendini yeniler.
+  * Okul Tatili: resmi takvim + kar tatili.
+      - Resmi tatiller: okul-tatili/tatiller.json dosyasindan DUZENLE. Tarihleri
+        MEB calisma takviminden kontrol et; bazilari (dini bayram/ara tatil)
+        yildan yila degisir.
+      - Kar tatili: otomatik bilinmez; valilik duyurur. Duyurunca SEN isaretle:
+        telefonda menuden Okul Tatili'ne gir, adresin sonuna /okul/yonet yaz
+        (or. 192.168.x.x:8080/okul/yonet), sifreyi gir (varsayilan 1234),
+        "Bugunu/Yarini KAR TATILI yap" dugmesine bas. Telefonda buyuk kirmizi
+        "OKULLAR TATIL" yazisi cikar. Sifreyi degistirmek icin
+        okul-tatili/server.js icindeki PIN = "1234" satirini duzenle.
+
+DOSYALAR:
+  baslat.bat   -> cift tiklayip calistir
+  AYAR.txt     -> kalici adres icin (istege bagli)
+  baslat.js, sunucu.js -> program (elleme)
+  hava-durumu/server.js        -> hava uygulamasi
+  okul-tatili/server.js        -> okul uygulamasi
+  okul-tatili/tatiller.json    -> tatil tarihleri (buradan duzenle)

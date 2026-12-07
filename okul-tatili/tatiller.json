@@ -1,0 +1,15 @@
+{
+  "_aciklama": "Resmî tatil listesi. İstediğin zaman buradan DÜZENLE. Tarih biçimi: YYYY-AA-GG. bas=başlangıç, bit=bitiş (o gün dahil). Tek günse ikisi aynı olsun. Bu tarihleri MEB çalışma takviminden kontrol etmeni öneririm; bazıları (özellikle dinî bayramlar ve ara tatiller) yıldan yıla değişir.",
+  "tatiller": [
+    { "ad": "Cumhuriyet Bayramı", "bas": "2026-10-28", "bit": "2026-10-29" },
+    { "ad": "Kasım Ara Tatili", "bas": "2026-11-10", "bit": "2026-11-14" },
+    { "ad": "Yılbaşı", "bas": "2027-01-01", "bit": "2027-01-01" },
+    { "ad": "Yarıyıl (Sömestr) Tatili", "bas": "2027-01-19", "bit": "2027-01-30" },
+    { "ad": "Ramazan Bayramı", "bas": "2027-03-10", "bit": "2027-03-12" },
+    { "ad": "Nisan Ara Tatili", "bas": "2027-04-13", "bit": "2027-04-17" },
+    { "ad": "Ulusal Egemenlik ve Çocuk Bayramı", "bas": "2027-04-23", "bit": "2027-04-23" },
+    { "ad": "Emek ve Dayanışma Günü", "bas": "2027-05-01", "bit": "2027-05-01" },
+    { "ad": "Kurban Bayramı", "bas": "2027-05-16", "bit": "2027-05-19" },
+    { "ad": "Atatürk'ü Anma, Gençlik ve Spor Bayramı", "bas": "2027-05-19", "bit": "2027-05-19" }
+  ]
+}

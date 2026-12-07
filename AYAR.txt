@@ -1,0 +1,18 @@
+# KALICI ADRES AYARI (ngrok - ucretsiz)
+# Bunu doldurursan telefona yazdigin adres BIR DAHA DEGISMEZ.
+# Doldurmazsan sorun degil; gecici (her acilista degisen) adres kullanilir.
+#
+# TEK SEFERLIK KURULUM (5 dakika):
+#  1) ngrok.com adresine ucretsiz uye ol (Google ile giris olur).
+#  2) Panelde "Your Authtoken" sayfasindaki uzun kodu kopyala.
+#  3) Panelde "Domains" (veya "Cloud Edge > Domains") bolumunden ucretsiz
+#     1 adet statik adres olustur. Sana sunun gibi bir sey verir:
+#         caner-okul.ngrok-free.app
+#  4) Asagidaki iki satiri doldur (basindaki # isaretleri OLMASIN):
+
+authtoken = BURAYA_NGROK_KODUNU_YAPISTIR
+domain    = BURAYA_NGROK_ADRESINI_YAZ.ngrok-free.app
+
+# Kaydet, baslat.bat calistir. Artik adres hep ayni.
+# Not: ngrok ucretsizde ilk acilista "Visit Site" diye bir uyari sayfasi
+#      cikabilir; bir kere basman yeterli.
