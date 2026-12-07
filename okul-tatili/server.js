@@ -61,14 +61,14 @@ function anaSayfa() {
 
   // Büyük durum kutusu (bugün)
   let renk, baslik, altyazi;
-  if (bd.tip === "kar") { renk = "#b1122a"; baslik = "BUGÜN OKULLAR TATİL"; altyazi = "❄️ Kar Tatili"; }
+  if (bd.tip === "kar") { renk = "#b1122a"; baslik = "BUGÜN OKULLAR TATİL"; altyazi = "Kar Tatili"; }
   else if (bd.tip === "resmi") { renk = "#1d5fb0"; baslik = "Bugün okul yok"; altyazi = bd.ad; }
   else if (bd.tip === "haftasonu") { renk = "#1d5fb0"; baslik = "Bugün okul yok"; altyazi = "Hafta sonu"; }
   else { renk = "#1f8a4c"; baslik = "Bugün okul VAR"; altyazi = "Normal gün"; }
 
   // Yarın satırı
   let yarinKutu = "";
-  if (yd.tip === "kar") yarinKutu = `<div class="yarin kar">Yarın: ❄️ KAR TATİLİ</div>`;
+  if (yd.tip === "kar") yarinKutu = `<div class="yarin kar">Yarın: KAR TATİLİ</div>`;
   else if (yd.tip === "resmi") yarinKutu = `<div class="yarin yok">Yarın: Okul yok (${esc(yd.ad)})</div>`;
   else if (yd.tip === "haftasonu") yarinKutu = `<div class="yarin yok">Yarın: Hafta sonu</div>`;
   else yarinKutu = `<div class="yarin var">Yarın: Okul var</div>`;
@@ -148,13 +148,13 @@ button{display:block;width:100%;max-width:300px;margin:8px auto;padding:14px;fon
 <div class="baslik">Kar Tatili Yönetimi</div>
 <div class="alt">Valilik tatil duyurunca buradan işaretle.</div>
 ${mesaj ? `<div class="mesaj">${esc(mesaj)}</div>` : ""}
-<div class="d">Bugün (${uzunTarih(bugun)}): <b>${bKar ? "KAR TATİLİ ❄️" : "okul var"}</b></div>
+<div class="d">Bugün (${uzunTarih(bugun)}): <b>${bKar ? "KAR TATİLİ" : "okul var"}</b></div>
 <form method="POST" action="/yonet">
   <input type="hidden" name="gun" value="bugun"><input type="hidden" name="yeni" value="${bKar ? "0" : "1"}">
   <input type="password" name="pin" placeholder="Şifre" required>
   <button class="${bKar ? "kapat" : "ac"}">${bKar ? "Bugünü OKUL VAR yap" : "Bugünü KAR TATİLİ yap"}</button>
 </form>
-<div class="d">Yarın (${uzunTarih(yarin)}): <b>${yKar ? "KAR TATİLİ ❄️" : "okul var"}</b></div>
+<div class="d">Yarın (${uzunTarih(yarin)}): <b>${yKar ? "KAR TATİLİ" : "okul var"}</b></div>
 <form method="POST" action="/yonet">
   <input type="hidden" name="gun" value="yarin"><input type="hidden" name="yeni" value="${yKar ? "0" : "1"}">
   <input type="password" name="pin" placeholder="Şifre" required>

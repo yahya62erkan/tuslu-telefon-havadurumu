@@ -27,36 +27,35 @@ const OYUNLAR = {
 };
 
 function menuCubugu() {
-  return `<div style="text-align:center;padding:6px"><a href="/" style="color:#9fc3e0;font-size:13px;text-decoration:none">&#8962; Uygulamalar</a></div>`;
+  return `<div style="text-align:center;padding:6px"><a href="/" style="color:#9fc3e0;font-size:13px;text-decoration:none">&lt; Uygulamalar menüsü</a></div>`;
 }
 
 function menu() {
   let btn = "";
   for (const k of Object.keys(APPS)) {
     const a = APPS[k];
-    btn += `<a class="btn" style="background:${a.renk}" href="/${k}/"><span class="s">${a.sim}</span>${a.ad}</a>`;
+    btn += `<a class="btn" style="background:${a.renk}" href="/${k}/">${a.ad}</a>`;
   }
   let oyun = "";
   for (const k of Object.keys(OYUNLAR)) {
     const a = OYUNLAR[k];
-    oyun += `<a class="btn kucuk" style="background:${a.renk}" href="/${k}"><span class="s">${a.sim}</span>${a.ad}</a>`;
+    oyun += `<a class="btn kucuk" style="background:${a.renk}" href="/${k}">${a.ad}</a>`;
   }
   return `<!DOCTYPE html><html lang="tr"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Uygulamalar</title>
 <style>*{box-sizing:border-box;margin:0;padding:0}
 body{background:#0f1c28;color:#fff;font-family:Arial,sans-serif;padding:16px;text-align:center}
-h1{font-size:22px;margin:18px 0 16px}
-.ayrac{font-size:13px;color:#7fa8c9;text-align:left;max-width:320px;margin:14px auto 8px;border-top:1px solid #24405a;padding-top:10px}
+h1{font-size:23px;margin:18px 0 16px}
+.ayrac{font-size:14px;color:#9fc3e0;text-align:left;max-width:320px;margin:16px auto 8px;border-top:1px solid #24405a;padding-top:10px;font-weight:bold}
 .btn{display:block;text-decoration:none;color:#fff;font-size:20px;font-weight:bold;
-border-radius:16px;padding:24px 12px;margin:0 auto 14px;max-width:320px;line-height:1.2}
+border-radius:16px;padding:22px 12px;margin:0 auto 14px;max-width:320px;line-height:1.2}
 .btn.kucuk{font-size:18px;padding:18px 12px}
-.s{display:block;font-size:42px;margin-bottom:6px}
-.not{font-size:12px;color:#7fa8c9;margin-top:10px}
+.not{font-size:12px;color:#9fc3e0;margin-top:10px}
 </style></head><body>
 <h1>Uygulamalar</h1>
 ${btn}
-<div class="ayrac">🎮 Oyunlar</div>
+<div class="ayrac">Oyunlar</div>
 ${oyun}
 <div class="not">Bir şeye gir. Üstten geri gelip başkasını açabilirsin.</div>
 </body></html>`;

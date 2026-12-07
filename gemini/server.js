@@ -61,13 +61,13 @@ button{flex:1;padding:13px;font-size:16px;font-weight:bold;border:0;border-radiu
 .not{font-size:11px;color:#7fa8c9;margin-top:12px;line-height:1.6}
 a{color:#9fc3e0;text-decoration:none}
 </style></head><body>
-<h1>🤖 Gemini Sohbet</h1>
+<h1>Gemini Sohbet</h1>
 ${anahtarNot}
 ${kutu}
 <form method="POST" action="/">
   <textarea id="soru" name="soru" placeholder="Sorunu yaz..." autofocus></textarea>
   <div class="satir">
-    <button type="button" class="mik" onclick="mikrofon()">🎤 Konuş</button>
+    <button type="button" class="mik" onclick="mikrofon()">Konuş</button>
     <button type="submit" class="sor">Sor</button>
   </div>
 </form>

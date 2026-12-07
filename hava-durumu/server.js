@@ -1,6 +1,6 @@
 // Hava Durumu — İstanbul (tuşlu telefon için basit web sayfası)
-// Veri kaynağı: met.no / Yr (Norveç Meteoroloji) — ücretsiz, anahtar gerekmez,
-// bulut sunuculardan çalışır. Kural: açıklayıcı bir User-Agent zorunlu.
+// Veri kaynağı: met.no / Yr (Norveç Meteoroloji) — ücretsiz, anahtar gerekmez.
+// EMOJI KULLANILMAZ (basit telefon tarayıcıları emojiyi gösteremez); yazı + renk kullanılır.
 const http = require("http"), https = require("https");
 
 const PORT = process.env.PORT || 3000;
@@ -10,24 +10,23 @@ const UA = "TelefonHavaUygulamasi/1.0 (kisisel kullanim)";
 
 const GUN = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
 
-// met.no sembol kodu -> Türkçe açıklama + simge
+// met.no sembol kodu -> [uzun yazı, kısa yazı, renk]
 function durum(sym) {
-  if (!sym) return ["Bilinmiyor", "❓"];
+  if (!sym) return ["Bilinmiyor", "—", "#9fb3c4"];
   const s = String(sym).replace(/_(day|night|polartwilight)$/, "");
-  if (s === "clearsky") return ["Açık", "☀️"];
-  if (s === "fair") return ["Az bulutlu", "🌤️"];
-  if (s === "partlycloudy") return ["Parçalı bulutlu", "⛅"];
-  if (s === "cloudy") return ["Çok bulutlu", "☁️"];
-  if (s.indexOf("fog") >= 0) return ["Sisli", "🌫️"];
-  if (s.indexOf("thunder") >= 0) return ["Gök gürültülü", "⛈️"];
-  if (s.indexOf("snow") >= 0) return ["Kar", "❄️"];
-  if (s.indexOf("sleet") >= 0) return ["Karla karışık", "🌨️"];
-  if (s.indexOf("rainshowers") >= 0 || s.indexOf("showers") >= 0) return ["Sağanak", "🌦️"];
-  if (s.indexOf("rain") >= 0 || s.indexOf("drizzle") >= 0) return ["Yağmur", "🌧️"];
-  return ["Bulutlu", "☁️"];
+  if (s === "clearsky") return ["Açık", "Açık", "#e8b84a"];
+  if (s === "fair") return ["Az bulutlu", "Az bulut", "#d8c06a"];
+  if (s === "partlycloudy") return ["Parçalı bulutlu", "Parçalı", "#bcd0e0"];
+  if (s === "cloudy") return ["Çok bulutlu", "Bulutlu", "#9fb3c4"];
+  if (s.indexOf("fog") >= 0) return ["Sisli", "Sis", "#aebcc7"];
+  if (s.indexOf("thunder") >= 0) return ["Gök gürültülü", "Fırtına", "#c58cff"];
+  if (s.indexOf("snow") >= 0) return ["Kar", "Kar", "#eaf4ff"];
+  if (s.indexOf("sleet") >= 0) return ["Karla karışık", "Karlı", "#cfe0ec"];
+  if (s.indexOf("rainshowers") >= 0 || s.indexOf("showers") >= 0) return ["Sağanak", "Sağanak", "#7fb0e6"];
+  if (s.indexOf("rain") >= 0 || s.indexOf("drizzle") >= 0) return ["Yağmur", "Yağmur", "#5aa0e6"];
+  return ["Bulutlu", "Bulutlu", "#9fb3c4"];
 }
 
-// Veriyi çek (8 sn zaman aşımı)
 function cek() {
   return new Promise((res, rej) => {
     if (process.env.TEST_DATA) return res(JSON.parse(process.env.TEST_DATA));
@@ -51,19 +50,15 @@ async function veri() {
   catch (e) { if (cache) return cache; throw e; }
 }
 
-// İstanbul yerel zaman "YYYY-MM-DD HH:MM:SS"
 const istLocal = (iso) => new Date(iso).toLocaleString("sv-SE", { timeZone: "Europe/Istanbul" });
 
-// Ham met.no verisini sade yapıya çevir
 function cozumle(j) {
   const ts = j.properties.timeseries;
-  const c0 = ts[0].data;
-  const cd = c0.instant.details || {};
+  const c0 = ts[0].data, cd = c0.instant.details || {};
   const csym = (c0.next_1_hours && c0.next_1_hours.summary.symbol_code) ||
     (c0.next_6_hours && c0.next_6_hours.summary.symbol_code) || "";
   const current = { temp: cd.air_temperature, hum: cd.relative_humidity, wind: cd.wind_speed, sym: csym };
 
-  // Saatlik (önümüzdeki 8 saat)
   const hourly = [];
   for (let i = 0; i < ts.length && hourly.length < 8; i++) {
     const t = ts[i];
@@ -72,7 +67,6 @@ function cozumle(j) {
     hourly.push({ saat: istLocal(t.time).slice(11, 16), temp: t.data.instant.details.air_temperature, sym });
   }
 
-  // Günlük (İstanbul gününe göre grupla)
   const harita = {}, sira = [];
   for (const t of ts) {
     const L = istLocal(t.time), gun = L.slice(0, 10), saatN = parseInt(L.slice(11, 13), 10);
@@ -103,13 +97,13 @@ function sayfa(j) {
 
   let kart;
   if (c && typeof c.temp === "number") {
-    const [ad, sim] = durum(c.sym);
+    const [ad, , col] = durum(c.sym);
     const ruzgar = typeof c.wind === "number" ? Math.round(c.wind * 3.6) : "?";
     kart = `<div class="kart">
-  <div class="sim">${sim}</div>
-  <div class="derece">${Math.round(c.temp)}°</div>
-  <div class="ad">${esc(ad)}</div>
-  <div class="alt">Nem %${c.hum != null ? Math.round(c.hum) : "?"} &nbsp;•&nbsp; Rüzgar ${ruzgar} km/s</div>
+  <div class="nokta" style="background:${col}"></div>
+  <div class="derece">${Math.round(c.temp)}&deg;</div>
+  <div class="ad" style="color:${col}">${esc(ad)}</div>
+  <div class="alt">Nem %${c.hum != null ? Math.round(c.hum) : "?"} &nbsp;&bull;&nbsp; R&uuml;zgar ${ruzgar} km/s</div>
 </div>`;
   } else {
     kart = `<div class="kart"><div class="ad">Şu anki değer alınamadı</div><div class="alt">Tahmin aşağıda</div></div>`;
@@ -117,15 +111,15 @@ function sayfa(j) {
 
   let saatlik = "";
   for (const h of d.hourly) {
-    const [, hsim] = durum(h.sym);
-    saatlik += `<tr><td class="g">${h.saat}</td><td class="s">${hsim}</td><td class="mx">${Math.round(h.temp)}°</td></tr>`;
+    const [, kisa, col] = durum(h.sym);
+    saatlik += `<tr><td class="g">${h.saat}</td><td class="d" style="color:${col}">${kisa}</td><td class="mx">${Math.round(h.temp)}&deg;</td></tr>`;
   }
 
   let gunler = "";
   for (const g of d.daily) {
-    const [gad, gsim] = durum(g.sym);
-    gunler += `<tr><td class="g">${esc(g.isim)}</td><td class="s">${gsim}</td><td class="d">${esc(gad)}</td>` +
-      `<td class="mx">${Math.round(g.max)}°</td><td class="mn">${Math.round(g.min)}°</td></tr>`;
+    const [gad, , col] = durum(g.sym);
+    gunler += `<tr><td class="g">${esc(g.isim)}</td><td class="d" style="color:${col}">${esc(gad)}</td>` +
+      `<td class="mx">${Math.round(g.max)}&deg;</td><td class="mn">${Math.round(g.min)}&deg;</td></tr>`;
   }
 
   return `<!DOCTYPE html><html lang="tr"><head>
@@ -135,23 +129,22 @@ function sayfa(j) {
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#0f2b46;color:#fff;font-family:Arial,sans-serif;padding:10px;text-align:center}
-.sehir{font-size:20px;font-weight:bold;margin-bottom:2px}
-.saat{font-size:13px;color:#9fc3e0;margin-bottom:10px}
+.sehir{font-size:21px;font-weight:bold;margin-bottom:2px}
+.saat{font-size:13px;color:#cfe4f5;margin-bottom:10px}
 .kart{background:#164a73;border-radius:14px;padding:16px 10px;margin-bottom:12px}
-.sim{font-size:54px;line-height:1}
-.derece{font-size:56px;font-weight:bold;margin:4px 0}
-.ad{font-size:20px;margin-bottom:8px}
-.alt{font-size:14px;color:#cfe4f5;line-height:1.7}
+.nokta{width:40px;height:40px;border-radius:50%;margin:0 auto 6px}
+.derece{font-size:58px;font-weight:bold;margin:2px 0}
+.ad{font-size:21px;font-weight:bold;margin-bottom:8px}
+.alt{font-size:14px;color:#eaf4ff;line-height:1.7}
 table{width:100%;border-collapse:collapse;background:#164a73;border-radius:14px;overflow:hidden;margin-bottom:4px}
-td{padding:9px 4px;font-size:15px;border-top:1px solid #1d5986}
+td{padding:10px 6px;font-size:16px;border-top:1px solid #1d5986}
 tr:first-child td{border-top:0}
 .g{text-align:left;padding-left:12px;font-weight:bold}
-.s{font-size:20px}
-.d{color:#cfe4f5;font-size:13px}
+.d{font-weight:bold}
 .mx{color:#ffd37a;font-weight:bold;text-align:right}
-.mn{color:#9fc3e0;text-align:right;padding-right:12px}
-.bas{font-size:14px;color:#9fc3e0;text-align:left;margin:12px 2px 5px;font-weight:bold}
-.not{font-size:11px;color:#7fa8c9;margin-top:10px}
+.mn{color:#cfe4f5;text-align:right;padding-right:12px}
+.bas{font-size:15px;color:#cfe4f5;text-align:left;margin:12px 2px 5px;font-weight:bold}
+.not{font-size:12px;color:#9fc3e0;margin-top:10px}
 </style></head><body>
 <div class="sehir">${esc(SEHIR)}</div>
 <div class="saat">Güncelleme: ${saat}</div>
@@ -166,7 +159,7 @@ ${saatlik ? `<div class="bas">Saatlik</div><table>${saatlik}</table>` : ""}
 function hata(mesaj) {
   return `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="60"><title>Hava Durumu</title>
 <style>body{background:#0f2b46;color:#fff;font-family:Arial;padding:20px;text-align:center}.k{background:#164a73;border-radius:14px;padding:20px;margin-top:40px}</style></head>
-<body><div class="k"><h2>Hava durumu alınamadı</h2><p style="color:#cfe4f5;margin-top:10px">${esc(mesaj)}</p><p style="color:#7fa8c9;margin-top:14px;font-size:13px">İnternet bağlantısını kontrol et. Sayfa birazdan kendini yeniler.</p></div></body></html>`;
+<body><div class="k"><h2>Hava durumu alınamadı</h2><p style="color:#cfe4f5;margin-top:10px">${esc(mesaj)}</p><p style="color:#9fc3e0;margin-top:14px;font-size:13px">İnternet bağlantısını kontrol et. Sayfa birazdan kendini yeniler.</p></div></body></html>`;
 }
 
 const handler = async (req, res) => {
