@@ -10,6 +10,7 @@ const FRONT = process.env.PORT || process.env.FRONT_PORT || 8080;
 const havaHandler = require(path.join(__dirname, "hava-durumu", "server.js"));
 const okulHandler = require(path.join(__dirname, "okul-tatili", "server.js"));
 const geminiHandler = require(path.join(__dirname, "gemini", "server.js"));
+const otobusHandler = require(path.join(__dirname, "otobus", "server.js"));
 
 // Oyunlar (JavaScript'siz, sunucuda çalışan handler'lar)
 const arabaFn = require(path.join(__dirname, "oyunlar", "araba.js"));
@@ -17,6 +18,7 @@ const tetrisFn = require(path.join(__dirname, "oyunlar", "tetris.js"));
 
 const APPS = {
   hava: { ad: "Hava Durumu", renk: "#164a73", fn: havaHandler },
+  otobus: { ad: "Otobüs Nerede", renk: "#1f5a7a", fn: otobusHandler },
   okul: { ad: "Okul Tatili", renk: "#1b3447", fn: okulHandler },
   gemini: { ad: "Gemini Sohbet", renk: "#1f4a3a", fn: geminiHandler },
 };
