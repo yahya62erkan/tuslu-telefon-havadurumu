@@ -4,7 +4,6 @@ const http = require("http"), https = require("https");
 
 const PORT = process.env.PORT || 3002;
 const KEY = process.env.GEMINI_API_KEY || "";
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.0-flash"; // calismazsa Render'da GEMINI_MODEL ile degistir
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -12,13 +11,44 @@ function govde(req) {
   return new Promise((res) => { let d = ""; req.on("data", (c) => { d += c; if (d.length > 1e5) req.destroy(); }); req.on("end", () => res(d)); });
 }
 
-// Gemini'ye sor
-function sor(soru) {
+// Google'daki modelleri listele, en uygun (flash) olani otomatik sec
+let modelCache = process.env.GEMINI_MODEL || null;
+function listele() {
+  return new Promise((resolve, reject) => {
+    https.get("https://generativelanguage.googleapis.com/v1beta/models?key=" + encodeURIComponent(KEY), (r) => {
+      let d = ""; r.on("data", (c) => d += c);
+      r.on("end", () => { try { resolve(JSON.parse(d)); } catch { reject(new Error("Model listesi okunamadı")); } });
+    }).on("error", reject);
+  });
+}
+async function modelSec() {
+  if (modelCache) return modelCache;
+  const j = await listele();
+  if (j.error) throw new Error(j.error.message || "Anahtar hatası");
+  const names = (j.models || [])
+    .filter((m) => (m.supportedGenerationMethods || []).indexOf("generateContent") >= 0)
+    .map((m) => m.name.replace(/^models\//, ""));
+  if (!names.length) throw new Error("Kullanılabilir model yok (anahtarı kontrol et)");
+  const skor = (n) => {
+    let s = 0;
+    if (/-latest$/.test(n)) s += 1000;
+    if (/^gemini-\d+(\.\d+)?-flash$/.test(n)) s += 500;
+    const m = n.match(/gemini-(\d+)(?:\.(\d+))?/); if (m) s += parseInt(m[1]) * 10 + parseInt(m[2] || 0);
+    if (/flash/i.test(n)) s += 30;
+    if (/exp|preview|thinking|vision|image|tts|embedding|lite|8b/i.test(n)) s -= 100;
+    return s;
+  };
+  names.sort((a, b) => skor(b) - skor(a));
+  modelCache = names[0];
+  return modelCache;
+}
+
+function istek(model, soru) {
   return new Promise((resolve, reject) => {
     const data = JSON.stringify({ contents: [{ parts: [{ text: soru }] }] });
     const opt = {
       host: "generativelanguage.googleapis.com",
-      path: "/v1beta/models/" + MODEL + ":generateContent?key=" + encodeURIComponent(KEY),
+      path: "/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(KEY),
       method: "POST",
       headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(data) },
     };
@@ -31,7 +61,7 @@ function sor(soru) {
         try {
           const t = j.candidates[0].content.parts.map((p) => p.text || "").join("");
           resolve(t || "(boş cevap)");
-        } catch { reject(new Error("Cevap çözülemedi (model adı yanlış olabilir)")); }
+        } catch { reject(new Error("Cevap çözülemedi")); }
       });
     });
     r.on("error", reject);
@@ -40,9 +70,23 @@ function sor(soru) {
   });
 }
 
+// Model otomatik seçilir; "bulunamadı" hatasında listeyi tazeleyip bir kez daha dener
+async function sor(soru) {
+  const model = await modelSec();
+  try { return await istek(model, soru); }
+  catch (e) {
+    if (!process.env.GEMINI_MODEL && /not found|not supported|404|unsupported/i.test(e.message)) {
+      modelCache = null;
+      const m2 = await modelSec();
+      return await istek(m2, soru);
+    }
+    throw e;
+  }
+}
+
 function sayfa(soru, cevap, hataMsg) {
   let kutu = "";
-  if (hataMsg) kutu = `<div class="hata">⚠️ ${esc(hataMsg)}</div>`;
+  if (hataMsg) kutu = `<div class="hata">${esc(hataMsg)}</div>`;
   else if (cevap) kutu = `<div class="soru">${esc(soru)}</div><div class="cevap">${esc(cevap).replace(/\n/g, "<br>")}</div>`;
   const anahtarNot = KEY ? "" : `<div class="hata">Gemini anahtarı ayarlı değil. Render → Environment → GEMINI_API_KEY ekle.</div>`;
   return `<!DOCTYPE html><html lang="tr"><head>

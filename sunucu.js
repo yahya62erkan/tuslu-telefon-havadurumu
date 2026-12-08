@@ -11,19 +11,18 @@ const havaHandler = require(path.join(__dirname, "hava-durumu", "server.js"));
 const okulHandler = require(path.join(__dirname, "okul-tatili", "server.js"));
 const geminiHandler = require(path.join(__dirname, "gemini", "server.js"));
 
-// Oyun sayfaları (statik HTML)
-function oyunOku(ad) { try { return fs.readFileSync(path.join(__dirname, "oyunlar", ad), "utf8"); } catch { return "<h2>Oyun bulunamadı</h2>"; } }
-const TETRIS = oyunOku("tetris.html"), ARABA = oyunOku("araba.html");
-function oyunVer(res, html) { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }); res.end(html); }
+// Oyunlar (JavaScript'siz, sunucuda çalışan handler'lar)
+const arabaFn = require(path.join(__dirname, "oyunlar", "araba.js"));
+const game2048Fn = require(path.join(__dirname, "oyunlar", "2048.js"));
 
 const APPS = {
-  hava: { ad: "Hava Durumu", sim: "🌤️", renk: "#164a73", fn: havaHandler },
-  okul: { ad: "Okul Tatili", sim: "🏫", renk: "#1b3447", fn: okulHandler },
-  gemini: { ad: "Gemini Sohbet", sim: "🤖", renk: "#1f4a3a", fn: geminiHandler },
+  hava: { ad: "Hava Durumu", renk: "#164a73", fn: havaHandler },
+  okul: { ad: "Okul Tatili", renk: "#1b3447", fn: okulHandler },
+  gemini: { ad: "Gemini Sohbet", renk: "#1f4a3a", fn: geminiHandler },
 };
 const OYUNLAR = {
-  tetris: { ad: "Tetris", sim: "🟦", renk: "#3a2a52", html: TETRIS },
-  araba: { ad: "Araba Yarışı", sim: "🏎️", renk: "#52322a", html: ARABA },
+  "2048": { ad: "2048 (sayı blokları)", renk: "#3a2a52", fn: game2048Fn },
+  araba: { ad: "Araba Yarışı", renk: "#52322a", fn: arabaFn },
 };
 
 function menuCubugu() {
@@ -99,7 +98,7 @@ function calistir(req, res, app, prefix) {
 http.createServer((req, res) => {
   if (req.url === "/favicon.ico") { res.writeHead(204); return res.end(); }
   const seg = req.url.replace(/^\//, "").split(/[\/?]/)[0];
-  if (OYUNLAR[seg]) return oyunVer(res, OYUNLAR[seg].html);
+  if (OYUNLAR[seg]) return OYUNLAR[seg].fn(req, res, "/" + seg);
   if (APPS[seg]) return calistir(req, res, APPS[seg], "/" + seg);
   if (req.url === "/" || req.url === "") {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });

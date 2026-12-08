@@ -75,10 +75,16 @@ Gemini sohbetin calismasi icin Google'dan UCRETSIZ bir anahtar lazim:
    "Save Changes" bas. Render kendini yeniler.
 4) Artik menudeki "Gemini Sohbet"e girip yazarak soru sorabilirsin.
 
-Not: Eger sohbet "model adi yanlis olabilir" derse, ayni Environment ekranindan
-     bir degisken daha ekle:  KEY = GEMINI_MODEL , VALUE = gemini-1.5-flash
+Not: Model otomatik secilir (Google hangi modeli veriyorsa onu bulur), elle
+     model yazmana gerek yok. Yine de zorlamak istersen Environment'a
+     KEY = GEMINI_MODEL , VALUE = (istedigin model adi) ekleyebilirsin.
 Mikrofon (sesle konusma) sadece destekleyen tarayicilarda (bilgisayar/Android
 Chrome) calisir; tuslu telefonda calismayabilir, o zaman yazarak sorarsin.
+
+OYUNLAR: Araba Yarisi ve 2048, JavaScript'siz calisir (sayfa yenilenerek), bu
+yuzden basit tuslu telefonlarda da acilir. Tetris gercek zamanli oldugu icin
+telefonun tarayicisinin JavaScript'ini gerektiriyordu ve 16 MB telefonda
+calismiyordu; yerine ayni mantiktaki 2048 (sayi bloklari) kondu.
 
 ---------------------------------------------------------------
 TATIL TARIHLERINI DEGISTIRMEK
