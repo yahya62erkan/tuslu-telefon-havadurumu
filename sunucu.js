@@ -13,7 +13,6 @@ const geminiHandler = require(path.join(__dirname, "gemini", "server.js"));
 
 // Oyunlar (JavaScript'siz, sunucuda çalışan handler'lar)
 const arabaFn = require(path.join(__dirname, "oyunlar", "araba.js"));
-const game2048Fn = require(path.join(__dirname, "oyunlar", "2048.js"));
 const tetrisFn = require(path.join(__dirname, "oyunlar", "tetris.js"));
 
 const APPS = {
@@ -23,7 +22,6 @@ const APPS = {
 };
 const OYUNLAR = {
   tetris: { ad: "Tetris", renk: "#3a2a52", fn: tetrisFn },
-  "2048": { ad: "2048 (sayı blokları)", renk: "#2a3a52", fn: game2048Fn },
   araba: { ad: "Araba Yarışı", renk: "#52322a", fn: arabaFn },
 };
 

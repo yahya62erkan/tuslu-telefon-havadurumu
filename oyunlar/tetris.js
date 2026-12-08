@@ -63,18 +63,17 @@ module.exports = function (req, res, prefix) {
   }
 
   const durum = `b=${b}&p=${p}&r=${r}&x=${x}&y=${y}&sc=${sc}`;
-  let kontrol, refresh = "";
+  let kontrol;
   if (bitti) kontrol = `<p class="big">Oyun bitti! Puan: ${sc}</p><p><a class="btn" href="${prefix}/">Tekrar oyna</a></p>`;
   else {
-    refresh = `<meta http-equiv="refresh" content="3;url=${prefix}/?${durum}&m=t">`;
-    kontrol = `<p><a class="btn" href="${prefix}/?${durum}&m=rot">Döndür</a></p>
-<p><a class="btn" href="${prefix}/?${durum}&m=l">&lt; Sol</a> <a class="btn" href="${prefix}/?${durum}&m=r">Sağ &gt;</a></p>
-<p><a class="btn" href="${prefix}/?${durum}&m=dn">İndir</a> <a class="btn" href="${prefix}/?${durum}&m=drop">Bırak</a></p>`;
+    kontrol = `<p><a class="btn" accesskey="5" href="${prefix}/?${durum}&m=rot">5 Döndür</a></p>
+<p><a class="btn" accesskey="4" href="${prefix}/?${durum}&m=l">4 &lt; Sol</a> <a class="btn" accesskey="6" href="${prefix}/?${durum}&m=r">Sağ &gt; 6</a></p>
+<p><a class="btn" accesskey="8" href="${prefix}/?${durum}&m=dn">8 İndir</a> <a class="btn" accesskey="0" href="${prefix}/?${durum}&m=drop">0 Bırak</a></p>`;
   }
   const imgUrl = `${prefix}/?${durum}&img=1`;
 
   const html = `<!DOCTYPE html><html lang="tr"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${refresh}
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tetris</title>
 <style>body{background:#10131a;color:#fff;font-family:Arial,sans-serif;text-align:center;padding:6px}
 h1{font-size:18px;margin:4px 0;letter-spacing:2px}.ust{font-size:15px;margin-bottom:6px}
@@ -86,7 +85,7 @@ img{border:2px solid #2a3550}
 <div class="ust">Puan: <b>${sc}</b></div>
 <img src="${imgUrl}" width="${W * CELL}" height="${H * CELL}" alt="Tetris">
 ${kontrol}
-<div class="not">Sayfa 3 sn'de bir taş iner. Döndür/Sol/Sağ/İndir/Bırak ile oyna.<br><a href="/">Uygulamalar menüsü</a></div>
+<div class="not">Telefonun rakam tuşlarına bas: 4 sol, 6 sağ, 5 döndür, 8 indir, 0 bırak. (Tıklaman gerekmez.)<br><a href="/">Uygulamalar menüsü</a></div>
 </body></html>`;
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
   res.end(html);

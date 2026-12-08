@@ -43,16 +43,15 @@ module.exports = function (req, res, prefix) {
   }
 
   const durum = `l=${lane}&r=${rows}&sc=${sc}`;
-  let kontrol, refresh = "";
+  let kontrol;
   if (bitti) kontrol = `<p class="big">Çarptın! Puan: ${sc}</p><p><a class="btn" href="${prefix}/">Tekrar oyna</a></p>`;
   else {
-    refresh = `<meta http-equiv="refresh" content="2;url=${prefix}/?${durum}">`;
-    kontrol = `<p><a class="btn" href="${prefix}/?${durum}&m=l">&lt; Sol</a> &nbsp; <a class="btn" href="${prefix}/?${durum}&m=r">Sağ &gt;</a></p>`;
+    kontrol = `<p><a class="btn" accesskey="4" href="${prefix}/?${durum}&m=l">4 &lt; Sol</a> <a class="btn" accesskey="5" href="${prefix}/?${durum}">5 İleri</a> <a class="btn" accesskey="6" href="${prefix}/?${durum}&m=r">Sağ &gt; 6</a></p>`;
   }
   const imgUrl = `${prefix}/?l=${lane}&r=${rows}${bitti ? "&bitti=1" : ""}&img=1`;
 
   const html = `<!DOCTYPE html><html lang="tr"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${refresh}
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Araba Yarışı</title>
 <style>body{background:#10131a;color:#fff;font-family:Arial,sans-serif;text-align:center;padding:8px}
 h1{font-size:18px;margin:4px 0}.ust{font-size:15px;margin-bottom:8px}
@@ -63,7 +62,7 @@ h1{font-size:18px;margin:4px 0}.ust{font-size:15px;margin-bottom:8px}
 <div class="ust">Puan: <b>${sc}</b></div>
 <img src="${imgUrl}" width="${COLS * CELL}" height="${ROWS * CELL}" alt="Yol">
 ${kontrol}
-<div class="not">Sayfa 2 sn'de bir iner. Sol/Sağ ile arabalardan kaç.<br><a href="/">Uygulamalar menüsü</a></div>
+<div class="not">Telefonun rakam tuşlarına bas: 4 sol, 6 sağ, 5 ileri. Her basışta arabalar bir sıra iner.<br><a href="/">Uygulamalar menüsü</a></div>
 </body></html>`;
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
   res.end(html);
