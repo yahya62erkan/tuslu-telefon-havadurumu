@@ -3,7 +3,8 @@
 // Aynı sayılar birleşir; 2048'e ulaşmaya çalış. (Tetris telefonun tarayıcısında JS
 // gerektirdiği için çalışmıyordu; bu oyun yenilenerek çalışır.)
 const N = 4;
-const RENK = { 0: "#2b2f36", 1: "#3c4350", 2: "#4a5aa0", 3: "#4a86a0", 4: "#4aa06e", 5: "#8aa04a", 6: "#a0864a", 7: "#a05a4a", 8: "#a04a7e", 9: "#7e4aa0", 10: "#4a4aa0", 11: "#d6b23a" };
+// Sayı rengi (koyu zeminde okunur parlak tonlar)
+const RENK = { 1: "#e8e8e8", 2: "#7fb0ff", 3: "#5fd0e0", 4: "#5fe08a", 5: "#c8e05f", 6: "#e0b45f", 7: "#e0855f", 8: "#e05f9e", 9: "#b45fe0", 10: "#6f7fff", 11: "#ffd23a" };
 
 function bosla() { const b = []; for (let i = 0; i < N * N; i++) b.push(0); return b; }
 function kodla(b) { return b.map((e) => e.toString(36)).join(""); }
@@ -67,15 +68,14 @@ module.exports = function (req, res, prefix) {
   }
   const bitti = biterMi(b);
 
-  let tablo = '<table border="0" cellspacing="4" cellpadding="0" align="center">';
+  let tablo = '<table border="1" cellspacing="0" cellpadding="0" align="center" bordercolor="#333a44" bgcolor="#161a20">';
   for (let r = 0; r < N; r++) {
     tablo += "<tr>";
     for (let c = 0; c < N; c++) {
       const e = b[r * N + c];
-      const renk = RENK[e] || "#d6b23a";
+      const renk = RENK[e] || "#ffd23a";
       const yazi = e ? Math.pow(2, e) : "";
-      const boyut = e >= 7 ? 18 : 22;
-      tablo += `<td width="60" height="60" bgcolor="${renk}" align="center"><font color="#ffffff" size="4"><b style="font-size:${boyut}px">${yazi}</b></font></td>`;
+      tablo += `<td width="58" height="58" align="center"><font color="${e ? renk : "#333a44"}" size="6"><b>${e ? yazi : "&middot;"}</b></font></td>`;
     }
     tablo += "</tr>";
   }
