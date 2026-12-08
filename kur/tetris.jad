@@ -1,0 +1,8 @@
+MIDlet-1: Tetris,,TetrisMIDlet
+MIDlet-Name: Tetris
+MIDlet-Vendor: Telefon
+MIDlet-Version: 1.0.0
+MIDlet-Jar-URL: tetris.jar
+MIDlet-Jar-Size: 4122
+MicroEdition-Configuration: CLDC-1.1
+MicroEdition-Profile: MIDP-2.0

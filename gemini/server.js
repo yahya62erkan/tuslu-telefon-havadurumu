@@ -21,7 +21,8 @@ function listele() {
     }).on("error", reject);
   });
 }
-async function modelSec() {
+async function modelListesi() {
+  if (process.env.GEMINI_MODEL) return [process.env.GEMINI_MODEL];
   if (modelCache) return modelCache;
   const j = await listele();
   if (j.error) throw new Error(j.error.message || "Anahtar hatası");
@@ -39,7 +40,7 @@ async function modelSec() {
     return s;
   };
   names.sort((a, b) => skor(b) - skor(a));
-  modelCache = names[0];
+  modelCache = names.slice(0, 4); // en iyi birkaç model (yoğunlukta sırayla denenir)
   return modelCache;
 }
 
@@ -70,18 +71,28 @@ function istek(model, soru) {
   });
 }
 
-// Model otomatik seçilir; "bulunamadı" hatasında listeyi tazeleyip bir kez daha dener
+const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
+const yogun = (m) => /high demand|overloaded|unavailable|try again|temporarily|503|rate limit|quota|resource.?exhaust/i.test(m || "");
+const yokHata = (m) => /not found|not supported|404|unsupported/i.test(m || "");
+
+// Model otomatik; yoğunsa (503) birkaç kez tekrar dener, olmazsa sıradaki modele geçer.
 async function sor(soru) {
-  const model = await modelSec();
-  try { return await istek(model, soru); }
-  catch (e) {
-    if (!process.env.GEMINI_MODEL && /not found|not supported|404|unsupported/i.test(e.message)) {
-      modelCache = null;
-      const m2 = await modelSec();
-      return await istek(m2, soru);
+  let liste = await modelListesi();
+  let son = "Bilinmeyen hata";
+  for (let mi = 0; mi < liste.length; mi++) {
+    const model = liste[mi];
+    for (let deneme = 0; deneme < 3; deneme++) {
+      try { return await istek(model, soru); }
+      catch (e) {
+        son = e.message || String(e);
+        if (yogun(son)) { if (deneme < 2) { await bekle(1500); continue; } break; } // sıradaki model
+        if (yokHata(son)) { if (!process.env.GEMINI_MODEL) { modelCache = null; } break; } // sıradaki model
+        throw e; // başka hata (ör. anahtar) -> dur
+      }
     }
-    throw e;
   }
+  if (yogun(son)) throw new Error("Gemini şu an çok yoğun. Birkaç dakika sonra tekrar dene.");
+  throw new Error(son);
 }
 
 function sayfa(soru, cevap, hataMsg) {
