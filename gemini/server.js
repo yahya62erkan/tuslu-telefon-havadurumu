@@ -196,14 +196,21 @@ async function resimYap(prompt) {
       }
     }
   }
-  if (hepsiYok) { // bilinen adaylar tutmazsa Google listesinden "image" modeli bul
-    try {
-      const j = await listele();
-      const names = (j.models || []).filter((m) => (m.supportedGenerationMethods || []).indexOf("generateContent") >= 0).map((m) => m.name.replace(/^models\//, "")).filter((n) => /image/i.test(n) && !/embedding/i.test(n));
-      for (const model of names) { if (denendi[model]) continue; try { const im = await resimIstek(model, prompt); resimModelCache = model; return im; } catch (e) { son = e.message || String(e); if (!yokHata(son) && !oneri(son)) { if (yogun(son)) break; throw e; } } }
-    } catch (e) { son = e.message || String(e); }
-  }
-  if (yogun(son)) throw new Error("Resim servisi şu an çok yoğun. Biraz sonra dene.");
+  // bilinen adaylar tutmadı: Google'dan model listesini al
+  try {
+    const j = await listele();
+    if (j.error) throw new Error(j.error.message || "Anahtar hatası");
+    const tum = (j.models || []).map((m) => m.name.replace(/^models\//, ""));
+    const imgAdlar = tum.filter((n) => /image|imagen/i.test(n) && !/embedding/i.test(n));
+    for (const model of imgAdlar) {
+      if (denendi[model]) continue; denendi[model] = 1;
+      try { const im = await resimIstek(model, prompt); resimModelCache = model; return im; }
+      catch (e) { son = e.message || String(e); if (!yokHata(son) && !oneri(son) && !yogun(son)) break; }
+    }
+    if (yogun(son)) throw new Error("Resim servisi şu an çok yoğun. Biraz sonra dene.");
+    // hiç resim modeli çalışmadı -> mevcut modelleri göster (teşhis için)
+    throw new Error("Resim üretilemedi. Bu anahtarda görünen modeller: " + tum.slice(0, 40).join(", "));
+  } catch (e) { son = e.message || String(e); }
   throw new Error(son || "Resim üretilemedi");
 }
 
