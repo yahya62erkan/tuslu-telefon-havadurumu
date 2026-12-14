@@ -12,7 +12,7 @@ function govde(req) {
 }
 
 // Bilinen hızlı modeller (ListModels turuna gerek kalmadan doğrudan denenir)
-const ADAYLAR = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
+const ADAYLAR = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-flash-latest", "gemini-2.0-flash", "gemini-1.5-flash"];
 let calisanModel = process.env.GEMINI_MODEL || null; // ilk çalışan model burada tutulur
 
 function listele() {
@@ -61,7 +61,7 @@ function istek(model, soru) {
 
 const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
 const yogun = (m) => /high demand|overloaded|unavailable|try again|temporarily|503|rate limit|quota|resource.?exhaust/i.test(m || "");
-const yokHata = (m) => /not found|not supported|404|unsupported/i.test(m || "");
+const yokHata = (m) => /not found|not supported|404|unsupported|no longer available|not available|deprecat/i.test(m || "");
 
 // Önce çalışan/bilinen model (tek tur); 404 ise diğer aday; yoğunsa bir kez bekle-dene.
 async function deneDizi(dizi, soru) {
