@@ -112,8 +112,10 @@ button{flex:1;padding:13px;font-size:16px;font-weight:bold;border:0;border-radiu
 .sor{background:#1f8a4c}.mik{background:#2a4a52;flex:0 0 96px}
 .not{font-size:11px;color:#7fa8c9;margin-top:12px;line-height:1.6}
 a{color:#9fc3e0;text-decoration:none}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tab{flex:1;padding:9px;border-radius:9px;background:#1b2a22;color:#9fc3e0;font-weight:700;font-size:14px}.tab.on{background:#1f8a4c;color:#fff}
 </style></head><body>
-<h1>Gemini Sohbet</h1>
+<h1>Gemini</h1>
+<div class="tabs"><a class="tab on" href="/">Sohbet</a><a class="tab" href="?mod=resim">Resim</a></div>
 ${anahtarNot}
 ${kutu}
 <form method="POST" action="/">
@@ -141,18 +143,109 @@ function mikrofon(){
 </body></html>`;
 }
 
+/* ---------- RESİM oluşturma ---------- */
+const RESIM_MODELLER = ["gemini-3-pro-image-preview", "gemini-3-pro-image", "gemini-3-flash-image", "gemini-2.5-flash-image", "gemini-2.5-flash-image-preview", "gemini-2.0-flash-preview-image-generation"];
+let resimModelCache = process.env.GEMINI_RESIM_MODEL || null;
+const resimler = {}; // id -> {buf, mime, at}
+function yeniId() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
+setInterval(() => { const n = Date.now(); for (const k in resimler) if (n - resimler[k].at > 30 * 60000) delete resimler[k]; }, 600000);
+
+function resimIstek(model, prompt) {
+  return new Promise((resolve, reject) => {
+    const data = JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ["IMAGE", "TEXT"] } });
+    const opt = { host: "generativelanguage.googleapis.com", path: "/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(KEY), method: "POST", headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(data) } };
+    const r = https.request(opt, (resp) => {
+      let d = ""; resp.on("data", (c) => d += c);
+      resp.on("end", () => {
+        let j; try { j = JSON.parse(d); } catch { return reject(new Error("Yanıt okunamadı (HTTP " + resp.statusCode + ")")); }
+        if (j.error) return reject(new Error(j.error.message || ("API hatası HTTP " + resp.statusCode)));
+        try {
+          const parts = j.candidates[0].content.parts || [];
+          for (const p of parts) { const inl = p.inlineData || p.inline_data; if (inl && inl.data) return resolve({ mime: inl.mimeType || inl.mime_type || "image/png", b64: inl.data }); }
+          reject(new Error("Model resim döndürmedi"));
+        } catch { reject(new Error("Resim çözülemedi")); }
+      });
+    });
+    r.on("error", (e) => reject(new Error("Bağlantı: " + (e.code || e.message))));
+    r.setTimeout(60000, () => r.destroy(new Error("Zaman aşımı (resim uzun sürdü)")));
+    r.write(data); r.end();
+  });
+}
+async function resimYap(prompt) {
+  const dizi = resimModelCache ? [resimModelCache] : RESIM_MODELLER.slice();
+  let son = "", hepsiYok = true;
+  for (const model of dizi) {
+    for (let d = 0; d < 2; d++) {
+      try { const im = await resimIstek(model, prompt); if (!process.env.GEMINI_RESIM_MODEL) resimModelCache = model; return im; }
+      catch (e) { son = e.message || String(e); if (yogun(son)) { hepsiYok = false; if (d < 1) { await bekle(1500); continue; } break; } if (yokHata(son)) break; hepsiYok = false; throw e; }
+    }
+  }
+  if (hepsiYok) { // bilinen adaylar tutmazsa Google listesinden "image" modeli bul
+    try {
+      const j = await listele();
+      const names = (j.models || []).filter((m) => (m.supportedGenerationMethods || []).indexOf("generateContent") >= 0).map((m) => m.name.replace(/^models\//, "")).filter((n) => /image/i.test(n) && !/embedding/i.test(n));
+      for (const model of names) { try { const im = await resimIstek(model, prompt); resimModelCache = model; return im; } catch (e) { son = e.message || String(e); if (!yokHata(son)) { if (yogun(son)) break; throw e; } } }
+    } catch (e) { son = e.message || String(e); }
+  }
+  if (yogun(son)) throw new Error("Resim servisi şu an çok yoğun. Biraz sonra dene.");
+  throw new Error(son || "Resim üretilemedi");
+}
+
+function resimSayfa(soru, imgId, hataMsg) {
+  let kutu = "";
+  if (hataMsg) kutu = `<div class="hata">${esc(hataMsg)}</div>`;
+  else if (imgId) kutu = `<div class="soru">${esc(soru)}</div><img src="?foto=${imgId}" alt="resim" style="width:100%;border-radius:12px;margin:6px 0"><div><a class="indir" href="?indir=${imgId}">Resmi indir (telefona kaydet)</a></div>`;
+  const anahtarNot = KEY ? "" : `<div class="hata">Gemini anahtarı yok (GEMINI_API_KEY).</div>`;
+  return `<!DOCTYPE html><html lang="tr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gemini Resim</title>
+<style>*{box-sizing:border-box;margin:0;padding:0}
+body{background:#121a16;color:#fff;font-family:Arial,sans-serif;padding:10px;text-align:center}
+h1{font-size:19px;margin:6px 0 10px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tab{flex:1;padding:9px;border-radius:9px;background:#1b2a22;color:#9fc3e0;font-weight:700;font-size:14px}.tab.on{background:#1f8a4c;color:#fff}
+.soru{background:#1f4a3a;border-radius:12px;padding:10px 12px;margin-bottom:6px;text-align:left;font-size:15px}
+.hata{background:#5a1d1d;border-radius:10px;padding:10px;margin-bottom:12px;font-size:13px}
+.indir{display:inline-block;background:#2a4a52;color:#fff;padding:12px 18px;border-radius:10px;margin-top:10px;font-weight:bold;text-decoration:none}
+textarea{width:100%;height:64px;padding:10px;font-size:16px;border-radius:10px;border:0;resize:none}
+button{width:100%;margin-top:8px;padding:13px;font-size:16px;font-weight:bold;border:0;border-radius:10px;color:#fff;background:#1f8a4c}
+.not{font-size:11px;color:#7fa8c9;margin-top:12px;line-height:1.6}a{color:#9fc3e0;text-decoration:none}
+</style></head><body>
+<h1>Gemini</h1>
+<div class="tabs"><a class="tab" href="/">Sohbet</a><a class="tab on" href="?mod=resim">Resim</a></div>
+${anahtarNot}${kutu}
+<form method="POST" action="/">
+  <input type="hidden" name="mod" value="resim">
+  <textarea name="soru" placeholder="Ne çizeyim? (ör. deniz kenarında gün batımı)"></textarea>
+  <button type="submit">Resim yap</button>
+</form>
+<div class="not">Resim 10-30 sn sürebilir. Üretince "Resmi indir" ile telefona kaydedebilirsin.<br><a href="/">Uygulamalar menüsü</a></div>
+</body></html>`;
+}
+
 const handler = async (req, res) => {
   const html = (s) => { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" }); res.end(s); };
   if (req.url === "/favicon.ico") { res.writeHead(204); return res.end(); }
+  const qs = new URLSearchParams(req.url.split("?")[1] || "");
+  const fid = qs.get("foto"), did = qs.get("indir");
+  if (fid && resimler[fid]) { const im = resimler[fid]; res.writeHead(200, { "Content-Type": im.mime, "Content-Length": im.buf.length, "Cache-Control": "no-cache" }); return res.end(im.buf); }
+  if (did && resimler[did]) { const im = resimler[did]; const ext = im.mime.indexOf("jpeg") >= 0 ? "jpg" : "png"; res.writeHead(200, { "Content-Type": im.mime, "Content-Disposition": 'attachment; filename="gemini-resim.' + ext + '"', "Content-Length": im.buf.length }); return res.end(im.buf); }
   if (req.method === "POST") {
-    const b = await govde(req);
-    const soru = (new URLSearchParams(b).get("soru") || "").trim();
+    const b = await govde(req); const p = new URLSearchParams(b);
+    const soru = (p.get("soru") || "").trim(), mod = p.get("mod") || "";
+    if (mod === "resim") {
+      if (!soru) return html(resimSayfa("", "", ""));
+      if (!KEY) return html(resimSayfa(soru, "", "Gemini anahtarı yok (GEMINI_API_KEY)."));
+      try { const im = await resimYap(soru); const id = yeniId(); resimler[id] = { buf: Buffer.from(im.b64, "base64"), mime: im.mime, at: Date.now() }; html(resimSayfa(soru, id, "")); }
+      catch (e) { html(resimSayfa(soru, "", e.message || "Hata")); }
+      return;
+    }
     if (!soru) return html(sayfa("", "", ""));
     if (!KEY) return html(sayfa(soru, "", "Gemini anahtarı yok (GEMINI_API_KEY)."));
     try { const c = await sor(soru); html(sayfa(soru, c, "")); }
     catch (e) { html(sayfa(soru, "", e.message || "Hata")); }
     return;
   }
+  if (qs.get("mod") === "resim") return html(resimSayfa("", "", ""));
   html(sayfa("", "", ""));
 };
 if (require.main === module) http.createServer(handler).listen(PORT, () => console.log(`Gemini calisiyor: http://localhost:${PORT}`));
