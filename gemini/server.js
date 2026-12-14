@@ -207,7 +207,7 @@ async function resimYap(prompt) {
       try { const im = await resimIstek(model, prompt); resimModelCache = model; return im; }
       catch (e) { son = e.message || String(e); if (!yokHata(son) && !oneri(son) && !yogun(son)) break; }
     }
-    if (yogun(son)) throw new Error("Resim servisi şu an çok yoğun. Biraz sonra dene.");
+    if (yogun(son)) throw new Error("Resim alınamadı (meşgul/kota). Google mesajı: " + (son || "").slice(0, 200));
     // hiç resim modeli çalışmadı -> mevcut modelleri göster (teşhis için)
     throw new Error("Resim üretilemedi. Bu anahtarda görünen modeller: " + tum.slice(0, 40).join(", "));
   } catch (e) { son = e.message || String(e); }
