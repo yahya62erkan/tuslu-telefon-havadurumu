@@ -61,19 +61,28 @@ function istek(model, soru) {
 
 const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
 const yogun = (m) => /high demand|overloaded|unavailable|try again|temporarily|503|rate limit|quota|resource.?exhaust/i.test(m || "");
-const yokHata = (m) => /not found|not supported|404|unsupported|no longer available|not available|deprecat/i.test(m || "");
+const yokHata = (m) => /not found|not supported|404|unsupported|no longer available|not available|deprecat|newer version|update your code|use models\//i.test(m || "");
+// Hata mesajı "... use models/gemini-X ..." diyorsa önerilen modeli çıkar
+const oneri = (m) => {
+  m = m || "";
+  const u = m.match(/use\s+(?:the\s+)?models\/([a-zA-Z0-9.\-]+)/i); if (u) return u[1]; // "...use models/X..."
+  const all = m.match(/models\/([a-zA-Z0-9.\-]+)/g); if (all && all.length) return all[all.length - 1].replace("models/", ""); // yoksa sonuncu
+  return "";
+};
 
 // Önce çalışan/bilinen model (tek tur); 404 ise diğer aday; yoğunsa bir kez bekle-dene.
 async function deneDizi(dizi, soru) {
-  let son = "", hepsiYok = true;
-  for (let i = 0; i < dizi.length; i++) {
+  const kuyruk = dizi.slice(), denendi = {}; let son = "", hepsiYok = true;
+  while (kuyruk.length) {
+    const model = kuyruk.shift(); if (denendi[model]) continue; denendi[model] = 1;
     for (let d = 0; d < 2; d++) {
-      try { const c = await istek(dizi[i], soru); if (!process.env.GEMINI_MODEL) calisanModel = dizi[i]; return { ok: c }; }
+      try { const c = await istek(model, soru); if (!process.env.GEMINI_MODEL) calisanModel = model; return { ok: c }; }
       catch (e) {
         son = e.message || String(e);
+        const rec = oneri(son); if (rec && !denendi[rec]) kuyruk.unshift(rec); // Google'ın önerdiği modeli dene
         if (yogun(son)) { hepsiYok = false; if (d < 1) { await bekle(1200); continue; } break; }
-        if (yokHata(son)) break;        // sıradaki aday
-        hepsiYok = false; return { son }; // başka hata (anahtar/ağ) -> dur
+        if (yokHata(son) || rec) break;      // sıradaki modele geç
+        hepsiYok = false; return { son };    // başka hata (anahtar/ağ) -> dur
       }
     }
   }
@@ -144,7 +153,7 @@ function mikrofon(){
 }
 
 /* ---------- RESİM oluşturma ---------- */
-const RESIM_MODELLER = ["gemini-3-pro-image-preview", "gemini-3-pro-image", "gemini-3-flash-image", "gemini-2.5-flash-image", "gemini-2.5-flash-image-preview", "gemini-2.0-flash-preview-image-generation"];
+const RESIM_MODELLER = ["gemini-3-pro-image-preview", "gemini-3-pro-image", "gemini-3-flash-image", "gemini-3.5-flash-image", "gemini-2.5-flash-image", "gemini-2.5-flash-image-preview", "imagen-4.0-generate-001", "gemini-2.0-flash-preview-image-generation"];
 let resimModelCache = process.env.GEMINI_RESIM_MODEL || null;
 const resimler = {}; // id -> {buf, mime, at}
 function yeniId() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
@@ -172,19 +181,26 @@ function resimIstek(model, prompt) {
   });
 }
 async function resimYap(prompt) {
-  const dizi = resimModelCache ? [resimModelCache] : RESIM_MODELLER.slice();
-  let son = "", hepsiYok = true;
-  for (const model of dizi) {
+  const kuyruk = resimModelCache ? [resimModelCache] : RESIM_MODELLER.slice();
+  const denendi = {}; let son = "", hepsiYok = true;
+  while (kuyruk.length) {
+    const model = kuyruk.shift(); if (denendi[model]) continue; denendi[model] = 1;
     for (let d = 0; d < 2; d++) {
       try { const im = await resimIstek(model, prompt); if (!process.env.GEMINI_RESIM_MODEL) resimModelCache = model; return im; }
-      catch (e) { son = e.message || String(e); if (yogun(son)) { hepsiYok = false; if (d < 1) { await bekle(1500); continue; } break; } if (yokHata(son)) break; hepsiYok = false; throw e; }
+      catch (e) {
+        son = e.message || String(e);
+        const rec = oneri(son); if (rec && !denendi[rec]) kuyruk.unshift(rec);
+        if (yogun(son)) { hepsiYok = false; if (d < 1) { await bekle(1500); continue; } break; }
+        if (yokHata(son) || rec) break;
+        hepsiYok = false; throw e;
+      }
     }
   }
   if (hepsiYok) { // bilinen adaylar tutmazsa Google listesinden "image" modeli bul
     try {
       const j = await listele();
       const names = (j.models || []).filter((m) => (m.supportedGenerationMethods || []).indexOf("generateContent") >= 0).map((m) => m.name.replace(/^models\//, "")).filter((n) => /image/i.test(n) && !/embedding/i.test(n));
-      for (const model of names) { try { const im = await resimIstek(model, prompt); resimModelCache = model; return im; } catch (e) { son = e.message || String(e); if (!yokHata(son)) { if (yogun(son)) break; throw e; } } }
+      for (const model of names) { if (denendi[model]) continue; try { const im = await resimIstek(model, prompt); resimModelCache = model; return im; } catch (e) { son = e.message || String(e); if (!yokHata(son) && !oneri(son)) { if (yogun(son)) break; throw e; } } }
     } catch (e) { son = e.message || String(e); }
   }
   if (yogun(son)) throw new Error("Resim servisi şu an çok yoğun. Biraz sonra dene.");
