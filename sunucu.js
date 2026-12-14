@@ -14,6 +14,9 @@ const geminiHandler = require(path.join(__dirname, "gemini", "server.js"));
 // Oyunlar (JavaScript'siz, sunucuda çalışan handler'lar)
 const arabaFn = require(path.join(__dirname, "oyunlar", "araba.js"));
 const tetrisFn = require(path.join(__dirname, "oyunlar", "tetris.js"));
+const game2048Fn = require(path.join(__dirname, "oyunlar", "2048.js"));
+const golFn = require(path.join(__dirname, "oyunlar", "gol.js"));
+const bilardoFn = require(path.join(__dirname, "oyunlar", "bilardo.js"));
 
 const APPS = {
   hava: { ad: "Hava Durumu", renk: "#164a73", fn: havaHandler },
@@ -23,6 +26,9 @@ const APPS = {
 const OYUNLAR = {
   tetris: { ad: "Tetris", renk: "#3a2a52", fn: tetrisFn },
   araba: { ad: "Araba Yarışı", renk: "#52322a", fn: arabaFn },
+  bilardo: { ad: "Bilardo", renk: "#1f5a3a", fn: bilardoFn },
+  gol: { ad: "Gol Atma", renk: "#2a4a52", fn: golFn },
+  "2048": { ad: "2048", renk: "#52322a", fn: game2048Fn },
 };
 
 // Telefona kurulabilir Java oyunu (.jar/.jad) — varsa sunulur

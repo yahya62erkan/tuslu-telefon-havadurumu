@@ -47,5 +47,9 @@ function fill(im, x, y, w, h, c) {
   x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
   for (var yy = y; yy < y + h; yy++) { if (yy < 0 || yy >= im.h) continue; for (var xx = x; xx < x + w; xx++) { if (xx < 0 || xx >= im.w) continue; var o = (yy * im.w + xx) * 3; im.b[o] = c[0]; im.b[o + 1] = c[1]; im.b[o + 2] = c[2]; } }
 }
+function daire(im, cx, cy, r, c) {
+  cx = Math.round(cx); cy = Math.round(cy); r = Math.round(r);
+  for (var y = -r; y <= r; y++) { var dx = Math.floor(Math.sqrt(Math.max(0, r * r - y * y))); fill(im, cx - dx, cy + y, 2 * dx + 1, 1, c); }
+}
 function toPng(im) { return png(im.w, im.h, im.b); }
-module.exports = { board: board, raw: raw, fill: fill, toPng: toPng };
+module.exports = { board: board, raw: raw, fill: fill, daire: daire, toPng: toPng };

@@ -11,6 +11,13 @@ function govde(req) {
   return new Promise((res) => { let d = ""; req.on("data", (c) => { d += c; if (d.length > 1e5) req.destroy(); }); req.on("end", () => res(d)); });
 }
 
+// Özel (şakacı) cevaplar — belirli sorulara sabit yanıt
+function ozelCevap(s) {
+  const t = (s || "").toLocaleLowerCase("tr").replace(/[.,!?]/g, " ");
+  if ((t.indexOf("havuç") >= 0 || t.indexOf("havuc") >= 0) && (t.indexOf("yaşa") >= 0 || t.indexOf("yasa") >= 0)) return "Ayda. 931. ayda.";
+  return "";
+}
+
 // Bilinen hızlı modeller (ListModels turuna gerek kalmadan doğrudan denenir)
 const ADAYLAR = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-flash-latest", "gemini-2.0-flash", "gemini-1.5-flash"];
 let calisanModel = process.env.GEMINI_MODEL || null; // ilk çalışan model burada tutulur
@@ -123,8 +130,7 @@ button{flex:1;padding:13px;font-size:16px;font-weight:bold;border:0;border-radiu
 a{color:#9fc3e0;text-decoration:none}
 .tabs{display:flex;gap:6px;margin-bottom:12px}.tab{flex:1;padding:9px;border-radius:9px;background:#1b2a22;color:#9fc3e0;font-weight:700;font-size:14px}.tab.on{background:#1f8a4c;color:#fff}
 </style></head><body>
-<h1>Gemini</h1>
-<div class="tabs"><a class="tab on" href="/">Sohbet</a><a class="tab" href="?mod=resim">Resim</a></div>
+<h1>Gemini Sohbet</h1>
 ${anahtarNot}
 ${kutu}
 <form method="POST" action="/">
@@ -248,27 +254,16 @@ ${anahtarNot}${kutu}
 const handler = async (req, res) => {
   const html = (s) => { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" }); res.end(s); };
   if (req.url === "/favicon.ico") { res.writeHead(204); return res.end(); }
-  const qs = new URLSearchParams(req.url.split("?")[1] || "");
-  const fid = qs.get("foto"), did = qs.get("indir");
-  if (fid && resimler[fid]) { const im = resimler[fid]; res.writeHead(200, { "Content-Type": im.mime, "Content-Length": im.buf.length, "Cache-Control": "no-cache" }); return res.end(im.buf); }
-  if (did && resimler[did]) { const im = resimler[did]; const ext = im.mime.indexOf("jpeg") >= 0 ? "jpg" : "png"; res.writeHead(200, { "Content-Type": im.mime, "Content-Disposition": 'attachment; filename="gemini-resim.' + ext + '"', "Content-Length": im.buf.length }); return res.end(im.buf); }
   if (req.method === "POST") {
-    const b = await govde(req); const p = new URLSearchParams(b);
-    const soru = (p.get("soru") || "").trim(), mod = p.get("mod") || "";
-    if (mod === "resim") {
-      if (!soru) return html(resimSayfa("", "", ""));
-      if (!KEY) return html(resimSayfa(soru, "", "Gemini anahtarı yok (GEMINI_API_KEY)."));
-      try { const im = await resimYap(soru); const id = yeniId(); resimler[id] = { buf: Buffer.from(im.b64, "base64"), mime: im.mime, at: Date.now() }; html(resimSayfa(soru, id, "")); }
-      catch (e) { html(resimSayfa(soru, "", e.message || "Hata")); }
-      return;
-    }
+    const b = await govde(req);
+    const soru = (new URLSearchParams(b).get("soru") || "").trim();
     if (!soru) return html(sayfa("", "", ""));
+    const ozel = ozelCevap(soru); if (ozel) return html(sayfa(soru, ozel, ""));
     if (!KEY) return html(sayfa(soru, "", "Gemini anahtarı yok (GEMINI_API_KEY)."));
     try { const c = await sor(soru); html(sayfa(soru, c, "")); }
     catch (e) { html(sayfa(soru, "", e.message || "Hata")); }
     return;
   }
-  if (qs.get("mod") === "resim") return html(resimSayfa("", "", ""));
   html(sayfa("", "", ""));
 };
 if (require.main === module) http.createServer(handler).listen(PORT, () => console.log(`Gemini calisiyor: http://localhost:${PORT}`));
