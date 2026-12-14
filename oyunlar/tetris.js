@@ -8,7 +8,13 @@ const RENK = ["#11141c", "#2ab7d6", "#d6c62a", "#a24bd6", "#3cd66b", "#d64b4b", 
 const SHAPES = [
   [[1, 1, 1, 1]], [[1, 1], [1, 1]], [[0, 1, 0], [1, 1, 1]],
   [[0, 1, 1], [1, 1, 0]], [[1, 1, 0], [0, 1, 1]], [[1, 0, 0], [1, 1, 1]], [[0, 0, 1], [1, 1, 1]],
+  [[1]],                 // tekli
+  [[1, 1]],              // 2'li
+  [[1, 1, 1]],           // 3'lü düz
+  [[1, 1], [1, 0]],      // 3'lü köşe
 ];
+// Her şeklin rengi (1-7 arası; tahta hücresi tek haneli olmalı)
+const SHAPECOL = [1, 2, 3, 4, 5, 6, 7, 7, 4, 2, 6];
 function dondur(sh) { const r = []; for (let x = 0; x < sh[0].length; x++) { r[x] = []; for (let y = sh.length - 1; y >= 0; y--) r[x].push(sh[y][x]); } return r; }
 function sekil(tip, rot) { let s = SHAPES[tip]; for (let i = 0; i < (rot & 3); i++) s = dondur(s); return s; }
 function hucreler(tip, rot) { const s = sekil(tip, rot), o = []; for (let y = 0; y < s.length; y++) for (let x = 0; x < s[y].length; x++) if (s[y][x]) o.push([y, x]); return o; }
@@ -16,18 +22,18 @@ function carp(b, tip, rot, px, py) {
   for (const h of hucreler(tip, rot)) { const ny = py + h[0], nx = px + h[1]; if (nx < 0 || nx >= W || ny >= H) return true; if (ny >= 0 && b[ny * W + nx] !== "0") return true; }
   return false;
 }
-function yerlestir(b, tip, rot, px, py) { const a = b.split(""); for (const h of hucreler(tip, rot)) { const ny = py + h[0], nx = px + h[1]; if (ny >= 0) a[ny * W + nx] = String(tip + 1); } return a.join(""); }
+function yerlestir(b, tip, rot, px, py) { const a = b.split(""); const col = String(SHAPECOL[tip] || 1); for (const h of hucreler(tip, rot)) { const ny = py + h[0], nx = px + h[1]; if (ny >= 0) a[ny * W + nx] = col; } return a.join(""); }
 function satirSil(b) {
   let rows = []; for (let y = 0; y < H; y++) rows.push(b.slice(y * W, y * W + W));
   let kalan = rows.filter((r) => r.indexOf("0") >= 0); const sil = H - kalan.length;
   while (kalan.length < H) kalan.unshift("0000000000");
   return [kalan.join(""), sil];
 }
-const rand = () => Math.floor(Math.random() * 7);
+const rand = () => Math.floor(Math.random() * SHAPES.length);
 function parseState(q) { return { b: q.b, p: parseInt(q.p, 10), r: parseInt(q.r, 10) || 0, x: parseInt(q.x, 10), y: parseInt(q.y, 10), sc: parseInt(q.sc, 10) || 0 }; }
 function gosterGrid(b, p, r, x, y, bitti) {
   const g = b.split("").map((c) => parseInt(c, 10));
-  if (!bitti && !isNaN(p)) for (const h of hucreler(p, r)) { const ny = y + h[0], nx = x + h[1]; if (ny >= 0 && ny < H && nx >= 0 && nx < W) g[ny * W + nx] = p + 1; }
+  if (!bitti && !isNaN(p) && p >= 0 && p < SHAPES.length) for (const h of hucreler(p, r)) { const ny = y + h[0], nx = x + h[1]; if (ny >= 0 && ny < H && nx >= 0 && nx < W) g[ny * W + nx] = SHAPECOL[p]; }
   return g;
 }
 
@@ -85,7 +91,7 @@ img{border:2px solid #2a3550}
 <div class="ust">Puan: <b>${sc}</b></div>
 <img src="${imgUrl}" width="${W * CELL}" height="${H * CELL}" alt="Tetris">
 ${kontrol}
-<div class="not">Telefonun rakam tuşlarına bas: 4 sol, 6 sağ, 5 döndür, 8 indir, 0 bırak. (Tıklaman gerekmez.)<br><a href="/">Uygulamalar menüsü</a></div>
+<div class="not">Düğmelere bas: Döndür / Sol / Sağ / İndir / Bırak. (Telefonun destekliyorsa 4/6/5/8/0 tuşları da çalışır.)<br><a href="/">Uygulamalar menüsü</a></div>
 </body></html>`;
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
   res.end(html);

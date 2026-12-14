@@ -41,4 +41,11 @@ function board(indices, cols, rows, cell, palette, gapHex) {
   }
   return png(W, Hh, rgb);
 }
-module.exports = { board };
+// Serbest çizim (araba yarışı için): boş tuval + dikdörtgen doldurma
+function raw(w, h) { return { w: w, h: h, b: Buffer.alloc(w * h * 3) }; }
+function fill(im, x, y, w, h, c) {
+  x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+  for (var yy = y; yy < y + h; yy++) { if (yy < 0 || yy >= im.h) continue; for (var xx = x; xx < x + w; xx++) { if (xx < 0 || xx >= im.w) continue; var o = (yy * im.w + xx) * 3; im.b[o] = c[0]; im.b[o + 1] = c[1]; im.b[o + 2] = c[2]; } }
+}
+function toPng(im) { return png(im.w, im.h, im.b); }
+module.exports = { board: board, raw: raw, fill: fill, toPng: toPng };

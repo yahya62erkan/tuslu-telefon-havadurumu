@@ -23,16 +23,16 @@ function hatOtobus(hat) {
     const r = https.request(opt, (resp) => {
       let d = ""; resp.on("data", (c) => d += c);
       resp.on("end", () => {
-        if (resp.statusCode !== 200) return reject(new Error("İETT servisi HTTP " + resp.statusCode));
+        if (resp.statusCode !== 200) return reject(new Error("İETT servisi HTTP " + resp.statusCode + " — " + d.replace(/<[^>]+>/g, " ").trim().slice(0, 120)));
         const m = d.match(/<GetHatOtokonum_jsonResult>([\s\S]*?)<\/GetHatOtokonum_jsonResult>/);
-        if (!m) return reject(new Error("Beklenen veri gelmedi (servis değişmiş olabilir)"));
+        if (!m) return reject(new Error("Beklenen veri gelmedi: " + d.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 140)));
         let js = m[1].replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
         let arr; try { arr = JSON.parse(js); } catch { return reject(new Error("Veri çözülemedi")); }
         resolve(Array.isArray(arr) ? arr : []);
       });
     });
-    r.on("error", reject);
-    r.setTimeout(12000, () => r.destroy(new Error("Zaman aşımı (12 sn)")));
+    r.on("error", (e) => reject(new Error("Bağlantı hatası: " + (e.code || e.message))));
+    r.setTimeout(20000, () => r.destroy(new Error("Zaman aşımı (İETT cevap vermedi)")));
     r.write(body); r.end();
   });
 }

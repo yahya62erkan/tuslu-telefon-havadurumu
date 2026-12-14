@@ -11,42 +11,32 @@ function govde(req) {
   return new Promise((res) => { let d = ""; req.on("data", (c) => { d += c; if (d.length > 1e5) req.destroy(); }); req.on("end", () => res(d)); });
 }
 
-// Google'daki modelleri listele, en uygun (flash) olani otomatik sec
-let modelCache = process.env.GEMINI_MODEL || null;
+// Bilinen hızlı modeller (ListModels turuna gerek kalmadan doğrudan denenir)
+const ADAYLAR = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
+let calisanModel = process.env.GEMINI_MODEL || null; // ilk çalışan model burada tutulur
+
 function listele() {
   return new Promise((resolve, reject) => {
-    https.get("https://generativelanguage.googleapis.com/v1beta/models?key=" + encodeURIComponent(KEY), (r) => {
-      let d = ""; r.on("data", (c) => d += c);
-      r.on("end", () => { try { resolve(JSON.parse(d)); } catch { reject(new Error("Model listesi okunamadı")); } });
-    }).on("error", reject);
+    const r = https.get("https://generativelanguage.googleapis.com/v1beta/models?key=" + encodeURIComponent(KEY), (resp) => {
+      let d = ""; resp.on("data", (c) => d += c);
+      resp.on("end", () => { try { resolve(JSON.parse(d)); } catch { reject(new Error("Model listesi okunamadı")); } });
+    });
+    r.on("error", reject); r.setTimeout(12000, () => r.destroy(new Error("Model listesi zaman aşımı")));
   });
 }
-async function modelListesi() {
-  if (process.env.GEMINI_MODEL) return [process.env.GEMINI_MODEL];
-  if (modelCache) return modelCache;
+async function kesfet() { // adaylar tutmazsa: Google'dan listeyi çek
   const j = await listele();
   if (j.error) throw new Error(j.error.message || "Anahtar hatası");
-  const names = (j.models || [])
-    .filter((m) => (m.supportedGenerationMethods || []).indexOf("generateContent") >= 0)
-    .map((m) => m.name.replace(/^models\//, ""));
+  const names = (j.models || []).filter((m) => (m.supportedGenerationMethods || []).indexOf("generateContent") >= 0).map((m) => m.name.replace(/^models\//, ""));
   if (!names.length) throw new Error("Kullanılabilir model yok (anahtarı kontrol et)");
-  const skor = (n) => {
-    let s = 0;
-    if (/-latest$/.test(n)) s += 1000;
-    if (/^gemini-\d+(\.\d+)?-flash$/.test(n)) s += 500;
-    const m = n.match(/gemini-(\d+)(?:\.(\d+))?/); if (m) s += parseInt(m[1]) * 10 + parseInt(m[2] || 0);
-    if (/flash/i.test(n)) s += 30;
-    if (/exp|preview|thinking|vision|image|tts|embedding|lite|8b/i.test(n)) s -= 100;
-    return s;
-  };
+  const skor = (n) => { let s = 0; if (/-latest$/.test(n)) s += 1000; if (/^gemini-\d+(\.\d+)?-flash$/.test(n)) s += 500; const m = n.match(/gemini-(\d+)(?:\.(\d+))?/); if (m) s += parseInt(m[1]) * 10 + parseInt(m[2] || 0); if (/flash/i.test(n)) s += 30; if (/exp|preview|thinking|vision|image|tts|embedding|lite|8b/i.test(n)) s -= 100; return s; };
   names.sort((a, b) => skor(b) - skor(a));
-  modelCache = names.slice(0, 4); // en iyi birkaç model (yoğunlukta sırayla denenir)
-  return modelCache;
+  return names.slice(0, 4);
 }
 
 function istek(model, soru) {
   return new Promise((resolve, reject) => {
-    const data = JSON.stringify({ contents: [{ parts: [{ text: soru }] }] });
+    const data = JSON.stringify({ contents: [{ parts: [{ text: soru }] }], generationConfig: { maxOutputTokens: 800 } });
     const opt = {
       host: "generativelanguage.googleapis.com",
       path: "/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(KEY),
@@ -59,14 +49,12 @@ function istek(model, soru) {
         let j;
         try { j = JSON.parse(d); } catch { return reject(new Error("Yanıt okunamadı (HTTP " + resp.statusCode + ")")); }
         if (j.error) return reject(new Error(j.error.message || ("API hatası HTTP " + resp.statusCode)));
-        try {
-          const t = j.candidates[0].content.parts.map((p) => p.text || "").join("");
-          resolve(t || "(boş cevap)");
-        } catch { reject(new Error("Cevap çözülemedi")); }
+        try { const t = j.candidates[0].content.parts.map((p) => p.text || "").join(""); resolve(t || "(boş cevap)"); }
+        catch { reject(new Error("Cevap çözülemedi")); }
       });
     });
     r.on("error", reject);
-    r.setTimeout(25000, () => r.destroy(new Error("Zaman aşımı (25 sn)")));
+    r.setTimeout(30000, () => r.destroy(new Error("Zaman aşımı")));
     r.write(data); r.end();
   });
 }
@@ -75,24 +63,33 @@ const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
 const yogun = (m) => /high demand|overloaded|unavailable|try again|temporarily|503|rate limit|quota|resource.?exhaust/i.test(m || "");
 const yokHata = (m) => /not found|not supported|404|unsupported/i.test(m || "");
 
-// Model otomatik; yoğunsa (503) birkaç kez tekrar dener, olmazsa sıradaki modele geçer.
-async function sor(soru) {
-  let liste = await modelListesi();
-  let son = "Bilinmeyen hata";
-  for (let mi = 0; mi < liste.length; mi++) {
-    const model = liste[mi];
-    for (let deneme = 0; deneme < 3; deneme++) {
-      try { return await istek(model, soru); }
+// Önce çalışan/bilinen model (tek tur); 404 ise diğer aday; yoğunsa bir kez bekle-dene.
+async function deneDizi(dizi, soru) {
+  let son = "", hepsiYok = true;
+  for (let i = 0; i < dizi.length; i++) {
+    for (let d = 0; d < 2; d++) {
+      try { const c = await istek(dizi[i], soru); if (!process.env.GEMINI_MODEL) calisanModel = dizi[i]; return { ok: c }; }
       catch (e) {
         son = e.message || String(e);
-        if (yogun(son)) { if (deneme < 2) { await bekle(1500); continue; } break; } // sıradaki model
-        if (yokHata(son)) { if (!process.env.GEMINI_MODEL) { modelCache = null; } break; } // sıradaki model
-        throw e; // başka hata (ör. anahtar) -> dur
+        if (yogun(son)) { hepsiYok = false; if (d < 1) { await bekle(1200); continue; } break; }
+        if (yokHata(son)) break;        // sıradaki aday
+        hepsiYok = false; return { son }; // başka hata (anahtar/ağ) -> dur
       }
     }
   }
-  if (yogun(son)) throw new Error("Gemini şu an çok yoğun. Birkaç dakika sonra tekrar dene.");
-  throw new Error(son);
+  return { son, hepsiYok };
+}
+async function sor(soru) {
+  const ilk = process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : (calisanModel ? [calisanModel] : ADAYLAR.slice());
+  let r = await deneDizi(ilk, soru);
+  if (r.ok != null) return r.ok;
+  // bilinen adaylar hep 404 verdiyse Google listesinden keşfet
+  if (r.hepsiYok && !process.env.GEMINI_MODEL) {
+    try { const liste = await kesfet(); const r2 = await deneDizi(liste, soru); if (r2.ok != null) return r2.ok; if (r2.son) r.son = r2.son; }
+    catch (e) { r.son = e.message || String(e); }
+  }
+  if (yogun(r.son)) throw new Error("Gemini şu an çok yoğun. Biraz sonra tekrar dene.");
+  throw new Error(r.son || "Cevap alınamadı");
 }
 
 function sayfa(soru, cevap, hataMsg) {

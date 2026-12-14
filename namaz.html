@@ -1,0 +1,415 @@
+<!doctype html><html lang="tr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f9d55">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head><body>
+<title>Zeynep Hocamla Namaz Kılıyorum</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Zeynep Hocamla Namaz Kılıyorum: 40 günlük namaz takibi. Her vakitte Kılıyorum'a basınca süre sayacı başlar (2 rekat en az 1 dakika, 4 rekat en az 2 dakika), namaz bitince fotoğraf eklenir ve Aferin mesajıyla Zeynep Hoca'ya teşekkür edilir. Vakit geçince kaçırılan namaz kaza puanı olur. Yeşil-beyaz temalı, Türkçe namaz uygulaması.">
+<style>
+/* Layout: tek sütun; üstte sıradaki-vakit kartı, vakit listesi, 40 günlük ilerleme. Yeşil vurgulu, beyaz zeminli. */
+:root{
+  --bg:#f3f8f3; --surface:#ffffff; --surface2:#eef4ee;
+  --fg:#15241a; --muted:#5f7266; --line:#dde8de;
+  --green:#1f9d55; --green-deep:#147a40; --green-soft:#e7f4ec;
+  --ok:#1f9d55; --warn:#c8871f; --miss:#c7463a;
+  --r:16px;
+  --d-font:"Plus Jakarta Sans",system-ui,sans-serif;
+  --b-font:"Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1712; --surface:#15211a; --surface2:#1b2a22;
+  --fg:#e6f1e9; --muted:#9db3a5; --line:#273a2f;
+  --green:#36c06a; --green-deep:#2aa259; --green-soft:#17301f;
+  --ok:#36c06a; --warn:#e0a63f; --miss:#e06a5c; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0e1712; --surface:#15211a; --surface2:#1b2a22;
+  --fg:#e6f1e9; --muted:#9db3a5; --line:#273a2f;
+  --green:#36c06a; --green-deep:#2aa259; --green-soft:#17301f;
+  --ok:#36c06a; --warn:#e0a63f; --miss:#e06a5c; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--b-font);margin:0;line-height:1.5}
+.wrap{max-width:520px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px 32px}
+h1,h2,h3{font-family:var(--d-font);text-wrap:balance;margin:0}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(145deg,var(--green),var(--green-deep));display:grid;place-items:center;color:#fff;flex:none}
+.logo svg{width:21px;height:21px}
+.brand b{font-family:var(--d-font);font-size:15px;font-weight:800;letter-spacing:.2px;line-height:1.15;display:block}
+.gun{font-size:12px;color:var(--muted);margin-top:1px}
+.iconbtn{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--fg);width:40px;height:40px;border-radius:11px;display:grid;place-items:center;cursor:pointer;flex:none}
+.iconbtn svg{width:19px;height:19px}
+
+.hero{background:linear-gradient(150deg,var(--green),var(--green-deep));color:#fff;border-radius:var(--r);padding:18px 18px 16px;box-shadow:0 10px 26px -14px rgba(20,122,64,.6)}
+.hero .lbl{font-size:12px;text-transform:uppercase;letter-spacing:1.2px;opacity:.85}
+.hero .pn{font-family:var(--d-font);font-size:28px;font-weight:800;margin-top:2px}
+.hero .pt{font-size:15px;opacity:.95;margin-top:1px;font-variant-numeric:tabular-nums}
+.cd{margin-top:12px;display:flex;align-items:baseline;gap:8px;background:rgba(255,255,255,.16);border-radius:12px;padding:10px 12px}
+.cd .n{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;font-family:var(--d-font)}
+.cd .s{font-size:13px;opacity:.9}
+
+.stat{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:14px}
+.stat .c{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 8px;text-align:center}
+.stat .v{font-family:var(--d-font);font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.stat .k{font-size:11px;color:var(--muted);margin-top:2px}
+.stat .kaza .v{color:var(--miss)} .stat .ok .v{color:var(--ok)}
+
+.sec{margin-top:18px}
+.sec>h2{font-size:15px;margin-bottom:9px;color:var(--muted);font-weight:700;letter-spacing:.3px}
+
+.vak{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.row{display:flex;align-items:center;gap:11px;padding:12px 13px;border-top:1px solid var(--line)}
+.row:first-child{border-top:none}
+.row .dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--line)}
+.row.active .dot{background:var(--green);box-shadow:0 0 0 4px var(--green-soft)}
+.row.done .dot{background:var(--ok)} .row.kaza .dot{background:var(--miss)}
+.row .nm{font-family:var(--d-font);font-weight:700;font-size:16px;flex:none;width:54px}
+.row .tm{font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px;flex:none;width:44px}
+.row .st{flex:1;min-width:0;font-size:12px;color:var(--muted)}
+.row.done .st{color:var(--ok)} .row.kaza .st{color:var(--miss)}
+.row .act{flex:none}
+.btn{appearance:none;border:none;cursor:pointer;font-family:var(--b-font);font-weight:700;font-size:13.5px;border-radius:10px;padding:9px 13px;background:var(--green);color:#fff}
+.btn:active{transform:translateY(1px)}
+.btn.ghost{background:var(--surface2);color:var(--muted);font-weight:600}
+.thumb{width:34px;height:34px;border-radius:8px;object-fit:cover;border:1.5px solid var(--ok)}
+
+.prog{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+.bar{height:10px;border-radius:6px;background:var(--surface2);overflow:hidden}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--green),var(--green-deep))}
+.gline{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:9px}
+.grid40{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin-top:13px}
+.cell{aspect-ratio:1;border-radius:5px;background:var(--surface2);border:1px solid var(--line)}
+.cell.full{background:var(--ok);border-color:var(--ok)}
+.cell.part{background:var(--warn);border-color:var(--warn)}
+.cell.miss{background:var(--miss);border-color:var(--miss);opacity:.75}
+.cell.today{outline:2px solid var(--green);outline-offset:1px}
+
+.note{font-size:12px;color:var(--muted);margin-top:16px;text-align:center;line-height:1.7}
+
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:30;padding:0}
+.sheet.mid{align-items:center;padding:18px}
+.sheet[hidden]{display:none}
+.panel{background:var(--surface);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));border:1px solid var(--line)}
+.panel.mid{border-radius:20px;max-width:380px}
+.panel h3{font-size:17px;margin-bottom:12px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:6px}
+select{width:100%;font-family:var(--b-font);font-size:15px;padding:11px 12px;border-radius:11px;border:1px solid var(--line);background:var(--surface2);color:var(--fg)}
+.danger{background:transparent;border:1px solid var(--miss);color:var(--miss);width:100%;padding:11px;border-radius:11px;font-weight:700;cursor:pointer}
+.closebtn{width:100%;margin-top:4px;background:var(--green);color:#fff;border:none;padding:13px;border-radius:12px;font-weight:700;font-size:15px;cursor:pointer}
+.closebtn:disabled{background:var(--surface2);color:var(--muted);cursor:default}
+.pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;background:var(--green-soft);color:var(--green-deep);font-weight:700}
+
+/* Namaz sayacı */
+.timer{text-align:center}
+.tname{font-family:var(--d-font);font-size:24px;font-weight:800}
+.trek{font-size:13px;color:var(--muted);margin-top:2px}
+.tbig{font-family:var(--d-font);font-size:58px;font-weight:800;font-variant-numeric:tabular-nums;margin:14px 0 4px;color:var(--green-deep)}
+:root[data-theme="dark"] .tbig,@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tbig{color:var(--green)}}
+.tnote{font-size:13px;color:var(--muted);margin-bottom:16px;min-height:18px}
+.ring{width:118px;height:118px;margin:4px auto 0;position:relative}
+.ring svg{transform:rotate(-90deg)} .ring .lbl{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--d-font);font-size:15px;font-weight:700}
+
+/* Aferin */
+.afer{text-align:center}
+.afstar{font-size:52px;line-height:1;margin-bottom:6px}
+.afer h3{font-family:var(--d-font);font-size:24px;color:var(--green-deep);margin-bottom:8px}
+:root[data-theme="dark"] .afer h3{color:var(--green)}
+.afer p{font-size:15px;color:var(--fg);margin:0 0 16px;line-height:1.6}
+.afsub{display:block;font-size:13px;color:var(--muted);margin-top:6px}
+.fotobtn{width:100%;margin-bottom:8px;background:var(--surface2);color:var(--fg);border:1px solid var(--line);padding:12px;border-radius:12px;font-weight:700;font-size:14px;cursor:pointer}
+
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+</style>
+
+<div class="wrap">
+  <div class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3c-.5 3-2.5 4.5-5 5 2.5.5 4.5 2 5 5 .5-3 2.5-4.5 5-5-2.5-.5-4.5-2-5-5Z" fill="currentColor"/><path d="M5 15c-.3 1.6-1.3 2.4-2.6 2.7 1.3.3 2.3 1.1 2.6 2.6.3-1.5 1.3-2.3 2.6-2.6C6.3 17.4 5.3 16.6 5 15Z" fill="currentColor" opacity=".8"/></svg></span>
+      <div style="min-width:0"><b>Zeynep Hocamla<br>Namaz Kılıyorum</b><div class="gun" id="gunBadge">Gün 1 / 40</div></div>
+    </div>
+    <button class="iconbtn" id="ayarBtn" aria-label="Ayarlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 6.6 19l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3 13.6H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 5 6.6l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10.4 3V3a2 2 0 1 1 4 0v.1A1.6 1.6 0 0 0 17 5l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8"/></svg></button>
+  </div>
+
+  <div class="hero">
+    <div class="lbl">Sıradaki vakit</div>
+    <div class="pn" id="heroName">—</div>
+    <div class="pt" id="heroTime">—</div>
+    <div class="cd"><span class="n" id="cdNum">--:--</span><span class="s" id="cdSub">kaldı</span></div>
+  </div>
+
+  <div class="stat">
+    <div class="c ok"><div class="v" id="stKilinan">0</div><div class="k">Kıldığın</div></div>
+    <div class="c kaza"><div class="v" id="stKaza">0</div><div class="k">Kaza (vakit)</div></div>
+    <div class="c"><div class="v" id="stTamGun">0</div><div class="k">Tam gün</div></div>
+  </div>
+
+  <div class="sec">
+    <h2>Bugünün vakitleri</h2>
+    <div class="vak" id="vakList"></div>
+  </div>
+
+  <div class="sec">
+    <h2>40 Günlük ilerleme</h2>
+    <div class="prog">
+      <div class="gline"><span id="progLbl">0 / 40 gün</span><span id="progCity">İstanbul</span></div>
+      <div class="bar"><i id="progBar" style="width:0%"></i></div>
+      <div class="grid40" id="grid40"></div>
+    </div>
+  </div>
+
+  <div class="note">
+    Uygulama gibi kullanmak için: telefonun tarayıcı menüsünden <b>“Ana ekrana ekle”</b> de.<br>
+    Veriler yalnızca bu telefonda saklanır.
+  </div>
+</div>
+
+<input type="file" id="foto" accept="image/*" capture="environment" hidden>
+
+<div class="sheet" id="ayarSheet" hidden>
+  <div class="panel">
+    <h3>Ayarlar</h3>
+    <div class="field"><label>Şehir (namaz vakitleri buna göre)</label><select id="sehirSel"></select></div>
+    <div class="field"><label>Tema</label><select id="temaSel"><option value="auto">Telefona göre</option><option value="light">Açık</option><option value="dark">Koyu</option></select></div>
+    <div class="field"><label>Program</label><button class="danger" id="resetBtn">40 günlük programı sıfırla</button></div>
+    <button class="closebtn" id="kapatBtn">Tamam</button>
+  </div>
+</div>
+
+<!-- Namaz sayacı -->
+<div class="sheet" id="kilOverlay" hidden>
+  <div class="panel timer">
+    <div class="tname" id="tName">Öğle</div>
+    <div class="trek" id="tRek">4 rekat · en az 2 dk</div>
+    <div class="ring"><svg width="118" height="118" viewBox="0 0 118 118"><circle cx="59" cy="59" r="52" fill="none" stroke="var(--surface2)" stroke-width="10"/><circle id="tRing" cx="59" cy="59" r="52" fill="none" stroke="var(--green)" stroke-width="10" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg><div class="lbl" id="tBig">0:00</div></div>
+    <div class="tnote" id="tNote">Namazını kıl. Süre dolunca “Namazı bitir” açılır.</div>
+    <button class="closebtn" id="tDone" disabled>Namazı bitir</button>
+    <button class="danger" id="tCancel" style="margin-top:8px">Vazgeç</button>
+  </div>
+</div>
+
+<!-- Aferin -->
+<div class="sheet mid" id="aferin" hidden>
+  <div class="panel mid afer">
+    <div class="afstar">🌟</div>
+    <h3 id="afTitle">Aferin!</h3>
+    <p id="afText"></p>
+    <button class="fotobtn" id="afFoto">📷 Fotoğraf ekle</button>
+    <button class="closebtn" id="afOk">Teşekkürler Zeynep Hocam</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ---------- Namaz vakti (Diyanet'e yakın: Fecr 18°, Yatsı 17°) ---------- */
+function dtr(d){return d*Math.PI/180;} function rtd(r){return r*180/Math.PI;}
+function dsin(d){return Math.sin(dtr(d));} function dcos(d){return Math.cos(dtr(d));} function dtan(d){return Math.tan(dtr(d));}
+function darccos(x){return rtd(Math.acos(x));} function darctan2(y,x){return rtd(Math.atan2(y,x));} function darccot(x){return rtd(Math.atan2(1,x));} function darcsin(x){return rtd(Math.asin(x));}
+function fixAngle(a){a=a-360*Math.floor(a/360);return a<0?a+360:a;}
+function fixHour(h){h=h-24*Math.floor(h/24);return h<0?h+24:h;}
+function julian(y,m,d){if(m<=2){y-=1;m+=12;}var A=Math.floor(y/100),B=2-A+Math.floor(A/4);return Math.floor(365.25*(y+4716))+Math.floor(30.6001*(m+1))+d+B-1524.5;}
+function sunPos(jd){var D=jd-2451545.0;var g=fixAngle(357.529+0.98560028*D);var q=fixAngle(280.459+0.98564736*D);var L=fixAngle(q+1.915*dsin(g)+0.020*dsin(2*g));var e=23.439-0.00000036*D;var decl=darcsin(dsin(e)*dsin(L));var RA=fixHour(darctan2(dcos(e)*dsin(L),dcos(L))/15);var eqt=q/15-RA;return[decl,eqt];}
+function hesapVakit(date,lat,lng,tz){
+  var fajr=18,isha=17,asrF=1;
+  var jd=julian(date.getFullYear(),date.getMonth()+1,date.getDate())-lng/(15*24);
+  function mid(t){return fixHour(12-sunPos(jd+t)[1]);}
+  function ang(t,angle,dir){var decl=sunPos(jd+t)[0];var noon=mid(t);var a=(1/15)*darccos((-dsin(angle)-dsin(decl)*dsin(lat))/(dcos(decl)*dcos(lat)));return noon+(dir<0?-a:a);}
+  function asr(t){var decl=sunPos(jd+t)[0];var noon=mid(t);var angle=-darccot(asrF+dtan(Math.abs(lat-decl)));var a=(1/15)*darccos((-dsin(angle)-dsin(decl)*dsin(lat))/(dcos(decl)*dcos(lat)));return noon+a;}
+  var adj=function(t){return fixHour(t+tz-lng/15);};
+  var h={sabah:ang(5/24,fajr,-1),gunes:ang(6/24,0.833,-1),ogle:mid(12/24),ikindi:asr(13/24),aksam:ang(18/24,0.833,1),yatsi:ang(18/24,isha,1)};
+  var o={}; for(var k in h) o[k]=Math.round(adj(h[k])*60);
+  return o;
+}
+var SEHIRLER={
+  istanbul:["İstanbul",41.0082,28.9784], ankara:["Ankara",39.9334,32.8597], izmir:["İzmir",38.4237,27.1428],
+  bursa:["Bursa",40.1950,29.0600], antalya:["Antalya",36.8969,30.7133], adana:["Adana",37.0000,35.3213],
+  konya:["Konya",37.8667,32.4833], gaziantep:["Gaziantep",37.0662,37.3833], kayseri:["Kayseri",38.7312,35.4787],
+  samsun:["Samsun",41.2867,36.3300], trabzon:["Trabzon",41.0027,39.7168], erzurum:["Erzurum",39.9000,41.2700],
+  diyarbakir:["Diyarbakır",37.9144,40.2306], sanliurfa:["Şanlıurfa",37.1591,38.7969], eskisehir:["Eskişehir",39.7767,30.5206],
+  mersin:["Mersin",36.8000,34.6333], mugla:["Muğla",37.2153,28.3636], van:["Van",38.4891,43.4089]
+};
+var TZ=3;
+// k=anahtar, ad=isim, rk=rekat, min=en az saniye
+var VAK=[
+  {k:"sabah",ad:"Sabah",rk:2,min:60},
+  {k:"ogle",ad:"Öğle",rk:4,min:120},
+  {k:"ikindi",ad:"İkindi",rk:4,min:120},
+  {k:"aksam",ad:"Akşam",rk:3,min:90},
+  {k:"yatsi",ad:"Yatsı",rk:4,min:120}
+];
+function vakBul(k){for(var i=0;i<VAK.length;i++)if(VAK[i].k===k)return VAK[i];return null;}
+function dkYazi(sn){var m=Math.floor(sn/60),s=sn%60;return s?(m?m+" dk "+s+" sn":s+" sn"):m+" dk";}
+
+/* ---------- Durum ---------- */
+var LS="namaz40_v2";
+function bugunKey(d){d=d||new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function yukle(){try{var s=localStorage.getItem(LS);if(s)return JSON.parse(s);}catch(e){} return null;}
+function kaydet(){try{localStorage.setItem(LS,JSON.stringify(ST));}catch(e){}}
+var ST=yukle()||{sehir:"istanbul",tema:"auto",start:bugunKey(),log:{}};
+if(!ST.log)ST.log={}; if(!ST.sehir)ST.sehir="istanbul"; if(!ST.start)ST.start=bugunKey();
+if(ST.tema&&ST.tema!=="auto")document.documentElement.setAttribute("data-theme",ST.tema);
+
+function koord(){var c=SEHIRLER[ST.sehir]||SEHIRLER.istanbul;return[c[1],c[2],c[0]];}
+function gunNo(){var a=new Date(ST.start+"T00:00:00"),b=new Date(bugunKey()+"T00:00:00");return Math.floor((b-a)/86400000)+1;}
+function logGun(key){if(!ST.log[key])ST.log[key]={};return ST.log[key];}
+function windowSonu(tmr,tmY,k){
+  if(k==="sabah")return tmr.gunes; if(k==="ogle")return tmr.ikindi; if(k==="ikindi")return tmr.aksam;
+  if(k==="aksam")return tmr.yatsi; return 24*60+(tmY?tmY.sabah:300);
+}
+function kazaTara(){
+  var k=koord(),lat=k[0],lng=k[1];
+  var start=new Date(ST.start+"T00:00:00"),today=new Date(bugunKey()+"T00:00:00");
+  var now=new Date(),nowMin=now.getHours()*60+now.getMinutes();
+  for(var i=0;i<40;i++){
+    var d=new Date(start);d.setDate(d.getDate()+i); if(d>today)break;
+    var key=bugunKey(d),tmr=hesapVakit(d,lat,lng,TZ);
+    var yarin=new Date(d);yarin.setDate(yarin.getDate()+1);var tmY=hesapVakit(yarin,lat,lng,TZ);
+    var g=logGun(key);
+    for(var j=0;j<VAK.length;j++){var vk=VAK[j].k;
+      if(g[vk]&&g[vk].s==="done")continue;
+      var son=windowSonu(tmr,tmY,vk);
+      if((d<today)||(nowMin>=son)){ if(!g[vk]||g[vk].s!=="kaza")g[vk]={s:"kaza"}; }
+    }
+  }
+  kaydet();
+}
+
+var el=function(id){return document.getElementById(id);};
+function hm(min){min=((min%1440)+1440)%1440;return String(Math.floor(min/60)).padStart(2,"0")+":"+String(min%60).padStart(2,"0");}
+var bugunTimes=null,bugunKeyStr=null;
+
+function render(){
+  kazaTara();
+  var k=koord(),gn=gunNo();
+  bugunKeyStr=bugunKey();
+  bugunTimes=hesapVakit(new Date(),k[0],k[1],TZ);
+  el("gunBadge").textContent=gn>40?"Tamamlandı 🎉":("Gün "+Math.max(1,gn)+" / 40");
+  el("progCity").textContent=k[2];
+
+  var g=logGun(bugunKeyStr);
+  var now=new Date(),nowMin=now.getHours()*60+now.getMinutes();
+  var yarin=new Date();yarin.setDate(yarin.getDate()+1);var tmY=hesapVakit(yarin,k[0],k[1],TZ);
+  var html="";
+  for(var i=0;i<VAK.length;i++){
+    var v=VAK[i],vk=v.k,bas=bugunTimes[vk],son=windowSonu(bugunTimes,tmY,vk);
+    var cls="",st="",act="",rec=g[vk];
+    if(rec&&rec.s==="done"){cls="done";st="Kıldın"+(rec.sure?" ("+Math.floor(rec.sure/60)+":"+String(rec.sure%60).padStart(2,"0")+")":"");act=rec.p?'<img class="thumb" src="'+rec.p+'" alt="">':'<span class="pill">✓</span>';}
+    else if(rec&&rec.s==="kaza"){cls="kaza";st="Kaçırıldı — kaza";act='<button class="btn ghost" data-kil="'+vk+'">Kıldım</button>';}
+    else if(nowMin<bas){cls="";st="Vakit girmedi";act='<span class="pill" style="background:var(--surface2);color:var(--muted)">'+hm(bas)+'</span>';}
+    else{cls="active";st="Vakit girdi — "+v.rk+" rekat";act='<button class="btn" data-kil="'+vk+'">Kılıyorum</button>';}
+    html+='<div class="row '+cls+'"><span class="dot"></span><span class="nm">'+v.ad+'</span><span class="tm">'+hm(bas)+'</span><span class="st">'+st+'</span><span class="act">'+act+'</span></div>';
+  }
+  el("vakList").innerHTML=html;
+
+  var kilinan=0,kaza=0,tamGun=0,start=new Date(ST.start+"T00:00:00"),today=new Date(bugunKey()+"T00:00:00");
+  for(var di=0;di<40;di++){var dd=new Date(start);dd.setDate(dd.getDate()+di);if(dd>today)break;
+    var lg=ST.log[bugunKey(dd)]||{},dc=0;
+    for(var vi=0;vi<VAK.length;vi++){var r=lg[VAK[vi].k];if(r&&r.s==="done"){kilinan++;dc++;}else if(r&&r.s==="kaza")kaza++;}
+    if(dc===5)tamGun++;
+  }
+  el("stKilinan").textContent=kilinan;el("stKaza").textContent=kaza;el("stTamGun").textContent=tamGun;
+
+  var pct=Math.min(100,Math.max(0,(gn-1)/40*100));if(gn>40)pct=100;
+  el("progBar").style.width=pct+"%";el("progLbl").textContent=Math.min(40,Math.max(0,gn-1))+" / 40 gün";
+  var grid="";
+  for(var c=0;c<40;c++){var cd=new Date(start);cd.setDate(cd.getDate()+c);var ck=bugunKey(cd),lg2=ST.log[ck]||{},done=0,miss=0;
+    for(var m=0;m<VAK.length;m++){var rr=lg2[VAK[m].k];if(rr&&rr.s==="done")done++;else if(rr&&rr.s==="kaza")miss++;}
+    var cc="cell";if(cd>today){}else if(done===5)cc+=" full";else if(done>0)cc+=" part";else if(miss>0)cc+=" miss";
+    if(ck===bugunKeyStr)cc+=" today";grid+='<div class="'+cc+'"></div>';
+  }
+  el("grid40").innerHTML=grid;
+  renderCountdown();
+}
+function renderCountdown(){
+  if(!bugunTimes)return;
+  var now=new Date(),nowSec=now.getHours()*3600+now.getMinutes()*60+now.getSeconds();
+  var nm="",mn=null;
+  for(var i=0;i<VAK.length;i++){var b=bugunTimes[VAK[i].k];if(b*60>nowSec){nm=VAK[i].ad;mn=b;break;}}
+  if(mn===null){var k=koord(),yarin=new Date();yarin.setDate(yarin.getDate()+1);var tmY=hesapVakit(yarin,k[0],k[1],TZ);nm="Sabah";mn=tmY.sabah+1440;}
+  el("heroName").textContent=nm;el("heroTime").textContent=hm(mn);
+  var ks=mn*60-nowSec;if(ks<0)ks+=86400;var h=Math.floor(ks/3600),m=Math.floor((ks%3600)/60),s=ks%60;
+  el("cdNum").textContent=(h>0?h+"sa ":"")+m+"dk "+String(s).padStart(2,"0")+"sn";
+}
+
+/* ---------- Namaz sayacı akışı ---------- */
+var bekleyen=null,tInt=null,tStart=0,tMin=0;
+var RING=326.7;
+function openTimer(vk){
+  var v=vakBul(vk);if(!v)return;
+  bekleyen=vk;tMin=v.min;tStart=Date.now();
+  el("tName").textContent=v.ad;
+  el("tRek").textContent=v.rk+" rekat · en az "+dkYazi(v.min);
+  el("kilOverlay").hidden=false;
+  tickTimer();
+  if(tInt)clearInterval(tInt);tInt=setInterval(tickTimer,250);
+}
+function tickTimer(){
+  var el2=Math.floor((Date.now()-tStart)/1000);
+  el("tBig").textContent=Math.floor(el2/60)+":"+String(el2%60).padStart(2,"0");
+  var frac=Math.min(1,el2/tMin);
+  el("tRing").setAttribute("stroke-dashoffset",(RING*(1-frac)).toFixed(1));
+  var btn=el("tDone");
+  if(el2>=tMin){btn.disabled=false;btn.textContent="Namazı bitir ✓";el("tNote").textContent="Bitirebilirsin. Acele etme.";}
+  else{btn.disabled=true;var kalan=tMin-el2;btn.textContent="Bitir ("+kalan+" sn sonra)";el("tNote").textContent="Namazını kıl. Süre dolunca açılır.";}
+}
+function closeTimer(){if(tInt){clearInterval(tInt);tInt=null;}el("kilOverlay").hidden=true;}
+el("tCancel").addEventListener("click",function(){closeTimer();bekleyen=null;});
+el("tDone").addEventListener("click",function(){
+  if(this.disabled)return;
+  var el2=Math.floor((Date.now()-tStart)/1000);
+  closeTimer();
+  var g=logGun(bugunKeyStr);g[bekleyen]={s:"done",sure:el2,t:Date.now()};kaydet();render();
+  showAferin(bekleyen); // bekleyen fotoğraf için açık kalır
+});
+
+/* Vakit listesindeki "Kılıyorum" / "Kıldım" */
+document.addEventListener("click",function(e){
+  var b=e.target.closest("[data-kil]");
+  if(b)openTimer(b.getAttribute("data-kil"));
+});
+
+/* Fotoğraf */
+el("foto").addEventListener("change",function(){
+  var f=this.files&&this.files[0];if(!f||!bekleyen){return;}
+  var reader=new FileReader();
+  reader.onload=function(ev){var img=new Image();
+    img.onload=function(){var mx=150,sc=Math.min(mx/img.width,mx/img.height,1);var w=Math.max(1,Math.round(img.width*sc)),h=Math.max(1,Math.round(img.height*sc));
+      var cv=document.createElement("canvas");cv.width=w;cv.height=h;cv.getContext("2d").drawImage(img,0,0,w,h);
+      var thumb;try{thumb=cv.toDataURL("image/jpeg",0.5);}catch(e){thumb="";}
+      var g=logGun(bugunKeyStr);if(g[bekleyen]&&g[bekleyen].s==="done"){g[bekleyen].p=thumb;kaydet();render();}
+    };
+    img.onerror=function(){};img.src=ev.target.result;};
+  reader.readAsDataURL(f);
+});
+
+/* Aferin */
+function showAferin(vk){
+  var v=vakBul(vk),g=logGun(bugunKeyStr),tam=0;
+  for(var i=0;i<VAK.length;i++)if(g[VAK[i].k]&&g[VAK[i].k].s==="done")tam++;
+  if(tam>=5){el("afTitle").textContent="Maşallah! 🎉";el("afText").innerHTML="Bugün <b>5 vakti</b> tamamladın. Kazandığın sevaplar için Zeynep Hocana teşekkür et 💚";}
+  else{el("afTitle").textContent="Aferin!";el("afText").innerHTML="<b>"+v.ad+"</b> namazını kıldın. Kazandığın sevaplar için Zeynep Hocana teşekkür et 💚<span class='afsub'>Bugün "+tam+"/5 vakit</span>";}
+  el("aferin").hidden=false;
+}
+el("afFoto").addEventListener("click",function(){el("foto").value="";el("foto").click();});
+el("afOk").addEventListener("click",function(){el("aferin").hidden=true;bekleyen=null;});
+
+/* ---------- Ayarlar ---------- */
+(function(){var sel=el("sehirSel"),o="";var keys=Object.keys(SEHIRLER).sort(function(a,b){return SEHIRLER[a][0].localeCompare(SEHIRLER[b][0],"tr");});
+  for(var i=0;i<keys.length;i++)o+='<option value="'+keys[i]+'">'+SEHIRLER[keys[i]][0]+'</option>';
+  sel.innerHTML=o;sel.value=ST.sehir;el("temaSel").value=ST.tema||"auto";})();
+el("ayarBtn").addEventListener("click",function(){el("ayarSheet").hidden=false;});
+el("kapatBtn").addEventListener("click",function(){el("ayarSheet").hidden=true;});
+el("ayarSheet").addEventListener("click",function(e){if(e.target===this)this.hidden=true;});
+el("sehirSel").addEventListener("change",function(){ST.sehir=this.value;kaydet();render();});
+el("temaSel").addEventListener("change",function(){ST.tema=this.value;kaydet();if(this.value==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",this.value);});
+el("resetBtn").addEventListener("click",function(){ST.start=bugunKey();ST.log={};kaydet();el("ayarSheet").hidden=true;render();});
+
+render();
+setInterval(renderCountdown,1000);
+setInterval(render,60000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)render();});
+</script>
+</body></html>

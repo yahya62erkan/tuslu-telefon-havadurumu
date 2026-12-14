@@ -31,6 +31,9 @@ const OYUNLAR = {
 function kurDosya(ad) { try { return fs.readFileSync(path.join(__dirname, "kur", ad)); } catch { return null; } }
 const JAR = kurDosya("tetris.jar"), JAD = kurDosya("tetris.jad");
 
+// Namaz uygulaması (bağımsız sayfa, akıllı telefon için): /namaz
+const NAMAZ = (function () { try { return fs.readFileSync(path.join(__dirname, "namaz.html"), "utf8"); } catch { return null; } })();
+
 function menuCubugu() {
   return `<div style="text-align:center;padding:6px"><a href="/" style="color:#9fc3e0;font-size:13px;text-decoration:none">&lt; Uygulamalar menüsü</a></div>`;
 }
@@ -104,6 +107,7 @@ function calistir(req, res, app, prefix) {
 http.createServer((req, res) => {
   if (req.url === "/favicon.ico") { res.writeHead(204); return res.end(); }
   const seg = req.url.replace(/^\//, "").split(/[\/?]/)[0];
+  if (seg === "namaz" && NAMAZ) { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }); return res.end(NAMAZ); }
   if (seg === "tetris.jad" && JAD) { res.writeHead(200, { "Content-Type": "text/vnd.sun.j2me.app-descriptor; charset=utf-8" }); return res.end(JAD); }
   if (seg === "tetris.jar" && JAR) { res.writeHead(200, { "Content-Type": "application/java-archive", "Content-Length": JAR.length }); return res.end(JAR); }
   if (OYUNLAR[seg]) return OYUNLAR[seg].fn(req, res, "/" + seg);
