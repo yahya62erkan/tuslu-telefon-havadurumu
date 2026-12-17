@@ -19,7 +19,7 @@ const OSRM = {
 
 // ---- Kayıtlı yerler (hızlı seçenek). Koordinat varsa geocode'a gerek kalmaz. ----
 const KAYITLI = {
-  ev: { ad: "Ev", adres: "Şenerler Çıkmazı, Görele, Beykoz", sorgu: "Şenerler Çıkmazı, Görele Mahallesi, Beykoz, İstanbul" },
+  ev: { ad: "Ev", adres: "Şener Çıkmazı No:7, Görele, Beykoz", sorgu: "Şener Çıkmazı 7, Görele Mahallesi, 34825 Beykoz, İstanbul" },
   okul: { ad: "Okul", adres: "Marmara Anadolu İmam Hatip Lisesi", koord: [41.0147061, 29.0734372] },
 };
 
