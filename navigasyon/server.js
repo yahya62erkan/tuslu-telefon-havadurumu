@@ -19,7 +19,13 @@ const OSRM = {
 
 // ---- Kayıtlı yerler (hızlı seçenek). Koordinat varsa geocode'a gerek kalmaz. ----
 const KAYITLI = {
-  ev: { ad: "Ev", adres: "Şener Çıkmazı No:7, Görele, Beykoz", sorgu: "Şener Çıkmazı 7, Görele Mahallesi, 34825 Beykoz, İstanbul" },
+  ev: {
+    ad: "Ev", adres: "Şener Çıkmazı No:7, Görele, Beykoz",
+    // Kademeli: tam sokak bulunamazsa mahalleye/ilçeye düşer
+    sorgular: ["Şener Çıkmazı, Görele, Beykoz, İstanbul", "Görele Mahallesi, Beykoz, İstanbul", "Görele, Beykoz, İstanbul", "Beykoz, İstanbul"],
+    // Adres servisi hiç cevap vermezse kullanılacak yaklaşık koordinat (Görele/Beykoz)
+    koordYedek: [41.1020, 29.0850],
+  },
   okul: { ad: "Okul", adres: "Marmara Anadolu İmam Hatip Lisesi", koord: [41.0147061, 29.0734372] },
 };
 
@@ -49,16 +55,40 @@ async function coz(metin) {
     const y = KAYITLI[k];
     if (anahtar === k || anahtar === y.ad.toLowerCase()) {
       if (y.koord) return { lat: y.koord[0], lon: y.koord[1], ad: y.ad };
-      const q = y.sorgu || y.ad;
-      const r = await nominatim(q); r.ad = y.ad; return r;
+      try {
+        const r = await cozAday(y.sorgular || [y.sorgu || y.ad]);
+        r.ad = y.ad; return r;
+      } catch (e) {
+        if (y.koordYedek) return { lat: y.koordYedek[0], lon: y.koordYedek[1], ad: y.ad + " (yaklaşık)" };
+        throw e;
+      }
     }
   }
-  return nominatim(t.indexOf("İstanbul") >= 0 || t.toLowerCase().indexOf("istanbul") >= 0 ? t : t + ", İstanbul");
+  return cozAday(adaylarUret(t));
+}
+// Serbest metinden kademeli arama adayları üret (sokak+no -> sade -> ...)
+function adaylarUret(metin) {
+  let t = metin.trim();
+  if (!/istanbul/i.test(t) && t.indexOf("İstanbul") < 0) t += ", İstanbul";
+  const list = [t];
+  // "No:7", kapı no ve 5 haneli posta kodunu at -> daha genel hali
+  const sade = t.replace(/\bno\s*[:.]?\s*\d+\w*/ig, "").replace(/\b\d{4,5}\b/g, "")
+    .replace(/\s*,\s*,+/g, ",").replace(/,\s*,/g, ",").replace(/\s{2,}/g, " ")
+    .replace(/^[\s,]+|[\s,]+$/g, "").trim();
+  if (sade && sade.toLowerCase() !== t.toLowerCase()) list.push(sade);
+  return list;
+}
+// Adayları sırayla dene; ilk bulunanı döndür
+async function cozAday(adaylar) {
+  for (const q of adaylar) {
+    try { return await nominatim(q); } catch (e) { /* sonrakini dene */ }
+  }
+  throw new Error("Adres bulunamadı: " + (adaylar[0] || ""));
 }
 async function nominatim(q) {
   const u = `https://nominatim.openstreetmap.org/search?q=${enc(q)}&format=json&limit=1&countrycodes=tr&viewbox=${IST_VIEW}&bounded=1`;
   const arr = await getJSON(u, 9000);
-  if (!arr || !arr.length) throw new Error("Adres bulunamadı: " + q);
+  if (!arr || !arr.length) throw new Error("boş: " + q);
   return { lat: parseFloat(arr[0].lat), lon: parseFloat(arr[0].lon), ad: (arr[0].display_name || q).split(",").slice(0, 2).join(",") };
 }
 
