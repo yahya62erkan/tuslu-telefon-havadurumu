@@ -49,6 +49,9 @@ function getJSON(u, timeoutMs) {
 async function coz(metin) {
   const t = String(metin || "").trim();
   if (!t) throw new Error("boş");
+  // Doğrudan koordinat (GPS'ten gelir): "41.02,29.07"
+  const kk = t.match(/^(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)$/);
+  if (kk) return { lat: parseFloat(kk[1]), lon: parseFloat(kk[2]), ad: "Konumum" };
   const anahtar = t.toLowerCase();
   for (const k of Object.keys(KAYITLI)) {
     const y = KAYITLI[k];
@@ -157,6 +160,42 @@ function cizgi(im, x0, y0, x1, y1, c, w) {
   for (let i = 0; i <= d; i++) { const t = i / d; png.fill(im, x0 + (x1 - x0) * t - (w >> 1), y0 + (y1 - y0) * t - (w >> 1), w, w, c); }
 }
 
+// ---- Detaylı harita resmi (dışarıdan çekilip telefona hafif verilir) ----
+function getBuffer(u, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(u, { headers: { "User-Agent": UA } }, (res) => {
+      if (res.statusCode < 200 || res.statusCode >= 300) { res.resume(); return reject(new Error("HTTP " + res.statusCode)); }
+      const ch = []; res.on("data", (c) => { ch.push(c); if (ch.length > 4000) req.destroy(new Error("büyük")); });
+      res.on("end", () => resolve(Buffer.concat(ch)));
+    });
+    req.on("error", reject);
+    req.setTimeout(timeoutMs || 9000, () => req.destroy(new Error("zaman aşımı")));
+  });
+}
+// Geometriyi seyrelt (URL kısalsın)
+function seyrek(geo, max) {
+  if (!geo || geo.length <= max) return geo || [];
+  const out = [geo[0]], step = (geo.length - 1) / (max - 1);
+  for (let i = 1; i < max - 1; i++) out.push(geo[Math.round(i * step)]);
+  out.push(geo[geo.length - 1]); return out;
+}
+// Detaylı harita: 1) Mapbox (token varsa, TRAFİK renkli) 2) OSM staticmap (anahtarsız) 3) kendi krokimiz
+async function haritaResmi(geo) {
+  const g = seyrek(geo, 60);
+  if (!g || g.length < 2) return krokiCiz(geo);
+  if (MAPBOX_TOKEN) {
+    const gj = enc(JSON.stringify({ type: "Feature", properties: { stroke: "#1b6fd0", "stroke-width": 5 }, geometry: { type: "LineString", coordinates: g } }));
+    for (const st of ["traffic-day-v2", "streets-v12"]) {
+      try { return await getBuffer(`https://api.mapbox.com/styles/v1/mapbox/${st}/static/geojson(${gj})/auto/320x320?padding=30&access_token=${enc(MAPBOX_TOKEN)}`, 10000); } catch (e) { /* sonraki */ }
+    }
+  }
+  try {
+    const path = "color:blue|weight:5|" + g.map((p) => p[1].toFixed(5) + "," + p[0].toFixed(5)).join("|");
+    return await getBuffer(`https://staticmap.openstreetmap.de/staticmap.php?size=320x320&path=${enc(path)}`, 10000);
+  } catch (e) { /* düş */ }
+  return krokiCiz(geo);
+}
+
 // ---- Yedek harita linkleri ----
 function yandexLink(a, b, rtt) { return `https://yandex.com.tr/harita/?mode=routes&rtext=${a.lat}%2C${a.lon}~${b.lat}%2C${b.lon}&rtt=${rtt}`; }
 function googleLink(a, b, mode) { return `https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lon}&destination=${b.lat},${b.lon}&travelmode=${mode}`; }
@@ -206,18 +245,30 @@ function anaSayfa(nd, ny, mod) {
 <div class="baslik">Yol Tarifi</div>
 <div class="alt">İstanbul içinde nereden nereye? Alternatif yollar + süre.</div>
 <form method="GET" action="/git">
-  <label>Nereden</label>
-  <input type="text" name="nereden" value="${esc(nd)}" placeholder="Örn: Ev, Kadıköy iskele, Taksim">
+  <label>Nereden (boş = Ev)</label>
+  <input type="text" name="nereden" value="${esc(nd)}" placeholder="Boş bırak = Ev'den">
   <label>Nereye</label>
-  <input type="text" name="nereye" value="${esc(ny)}" placeholder="Örn: Okul, Üsküdar, Sultanahmet">
+  <input type="text" id="ny" name="nereye" value="${esc(ny)}" placeholder="Örn: Okul, Üsküdar, Sultanahmet">
   <div class="mod">
     <label><input type="radio" name="mod" value="araba"${sec("araba") || (!mod ? " checked" : "")}> 🚗 Araba</label>
     <label><input type="radio" name="mod" value="yurume"${sec("yurume")}> 🚶 Yürüme</label>
   </div>
   <button>Tarifi Getir</button>
 </form>
+<button type="button" onclick="gps()" style="background:#2a7a4a;margin-top:8px">📍 Konumumdan (dene)</button>
+<div id="gdurum" class="not"></div>
+<script>
+function gps(){var s=document.getElementById('gdurum');
+if(!navigator.geolocation){if(s)s.textContent='Bu telefon konumu desteklemiyor.';return;}
+if(s)s.textContent='Konum alınıyor...';
+navigator.geolocation.getCurrentPosition(function(p){
+var c=p.coords.latitude.toFixed(6)+','+p.coords.longitude.toFixed(6);
+var el=document.getElementById('ny');var ny=(el&&el.value.trim())?el.value.trim():'okul';
+window.location.href='git?nereden='+encodeURIComponent(c)+'&nereye='+encodeURIComponent(ny)+'&mod=araba';
+},function(){if(s)s.textContent='Konum alınamadı (izin yok ya da telefon desteklemiyor).';});}
+</script>
 <div class="hizli"><div class="hbas">Hızlı seçenekler</div>${hizli}</div>
-<div class="not">İpucu: Kutuya "Ev" ya da "Okul" yazabilirsin. ${MAPBOX_TOKEN ? "Araba süresi trafik dahildir." : "Trafik için sonuçtaki Yandex linkini kullan."}</div>
+<div class="not">İpucu: "Nereden"i boş bırakırsan Ev kabul edilir. 📍 butonu sadece telefon konum+JS destekliyorsa çalışır. ${MAPBOX_TOKEN ? "Araba süresi trafik dahildir." : "Trafik renkleri için Mapbox token'ı gerekir."}</div>
 </body></html>`;
 }
 function hataSayfa(mesaj, a, b, mod) {
@@ -277,14 +328,19 @@ const handler = async (req, res) => {
   if (yol === "/kroki") {
     const d = CACHE.get(String(q.k || "")); const r = parseInt(q.r || "0", 10) || 0;
     const geo = d && d.routes && d.routes[r] ? d.routes[r].geo : null;
+    let buf;
+    try { buf = geo && geo.length > 1 ? await haritaResmi(geo) : krokiCiz(null); }
+    catch (e) { buf = krokiCiz(geo); }
     res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "max-age=600" });
-    return res.end(krokiCiz(geo));
+    return res.end(buf);
   }
 
   if (yol === "/git") {
-    const nd = (q.nereden || "").toString(), ny = (q.nereye || "").toString();
+    let nd = (q.nereden || "").toString(), ny = (q.nereye || "").toString();
     const mod = q.mod === "yurume" ? "yurume" : "araba";
     const sel = Math.max(0, parseInt(q.r || "0", 10) || 0);
+    // Telefon GPS veremez: başlangıç boşsa "Ev" kabul et
+    if (!nd.trim() && ny.trim()) nd = "Ev";
     if (!nd.trim() || !ny.trim()) return html(anaSayfa(nd, ny, mod));
     const rawKey = `${nd.toLowerCase().trim()}|${ny.toLowerCase().trim()}|${mod}`;
     let data = CACHE.get(rawKey);
