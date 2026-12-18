@@ -1,7 +1,9 @@
 // Yol Tarifi (Navigasyon) — tüm İstanbul. Tuşlu telefon için JavaScript'siz.
-// Telefon SADECE hafif HTML + küçük PNG kroki yükler. Ağır hesabı sunucu yapar:
-// OpenStreetMap (OSRM) rotayı çıkarır, Nominatim adresleri bulur.
-// Servise ulaşılamazsa sayfa boş kalmaz; yedek harita linki gösterir.
+// Telefon SADECE hafif HTML + küçük PNG kroki yükler. Ağır hesabı sunucu yapar.
+//  - Rota: OSRM (ücretsiz, canlı trafik YOK) — alternatif yollar dahil.
+//  - Trafik dahil süre istersen: ortam değişkeni MAPBOX_TOKEN ayarla (ücretsiz),
+//    araba modunda otomatik "driving-traffic" kullanılır. Yoksa OSRM'e düşer.
+//  - Adresler: Nominatim (kademeli: sokak -> mahalle -> ilçe). Ulaşılamazsa yedek koordinat.
 const http = require("http");
 const https = require("https");
 const url = require("url");
@@ -9,22 +11,19 @@ const png = require("../oyunlar/png.js");
 
 // ---- Ayarlar ----
 const UA = "hvd-telefon-navigasyon/1.0 (kisisel kullanim)";
-// İstanbul sınır kutusu (geocode'u şehre hapseder): sol,üst,sağ,alt  (lon,lat)
-const IST_VIEW = "28.40,41.40,29.60,40.75";
-// OSRM motorları (araba / yürüme). routing.openstreetmap.de birden çok profil sunar.
+const IST_VIEW = "28.40,41.40,29.60,40.75"; // İstanbul sınır kutusu (lon,lat,lon,lat)
+const MAPBOX_TOKEN = process.env.MAPBOX_TOKEN || ""; // varsa trafik dahil
 const OSRM = {
   araba: "https://routing.openstreetmap.de/routed-car",
   yurume: "https://routing.openstreetmap.de/routed-foot",
 };
 
-// ---- Kayıtlı yerler (hızlı seçenek). Koordinat varsa geocode'a gerek kalmaz. ----
+// ---- Kayıtlı yerler (hızlı seçenek) ----
 const KAYITLI = {
   ev: {
     ad: "Ev", adres: "Şener Çıkmazı No:7, Görele, Beykoz",
-    // Kademeli: tam sokak bulunamazsa mahalleye/ilçeye düşer
     sorgular: ["Şener Çıkmazı, Görele, Beykoz, İstanbul", "Görele Mahallesi, Beykoz, İstanbul", "Görele, Beykoz, İstanbul", "Beykoz, İstanbul"],
-    // Adres servisi hiç cevap vermezse kullanılacak yaklaşık koordinat (Görele/Beykoz)
-    koordYedek: [41.1020, 29.0850],
+    koordYedek: [41.1020, 29.0850], // adres servisi hiç cevap vermezse (yaklaşık Görele)
   },
   okul: { ad: "Okul", adres: "Marmara Anadolu İmam Hatip Lisesi", koord: [41.0147061, 29.0734372] },
 };
@@ -32,21 +31,21 @@ const KAYITLI = {
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const enc = encodeURIComponent;
 
-// ---- Ağ yardımcısı: JSON indir (zaman aşımlı) ----
+// ---- Ağ: JSON indir (zaman aşımlı) ----
 function getJSON(u, timeoutMs) {
   return new Promise((resolve, reject) => {
     const req = https.get(u, { headers: { "User-Agent": UA, "Accept": "application/json" } }, (res) => {
       if (res.statusCode < 200 || res.statusCode >= 300) { res.resume(); return reject(new Error("HTTP " + res.statusCode)); }
       let d = ""; res.setEncoding("utf8");
-      res.on("data", (c) => { d += c; if (d.length > 2e6) req.destroy(new Error("çok büyük")); });
+      res.on("data", (c) => { d += c; if (d.length > 3e6) req.destroy(new Error("çok büyük")); });
       res.on("end", () => { try { resolve(JSON.parse(d)); } catch (e) { reject(new Error("bozuk cevap")); } });
     });
     req.on("error", reject);
-    req.setTimeout(timeoutMs || 9000, () => req.destroy(new Error("zaman aşımı")));
+    req.setTimeout(timeoutMs || 10000, () => req.destroy(new Error("zaman aşımı")));
   });
 }
 
-// ---- Geocode: metin -> {lat,lon,ad}. Kayıtlı yer ise direkt kullan. ----
+// ---- Geocode ----
 async function coz(metin) {
   const t = String(metin || "").trim();
   if (!t) throw new Error("boş");
@@ -55,34 +54,23 @@ async function coz(metin) {
     const y = KAYITLI[k];
     if (anahtar === k || anahtar === y.ad.toLowerCase()) {
       if (y.koord) return { lat: y.koord[0], lon: y.koord[1], ad: y.ad };
-      try {
-        const r = await cozAday(y.sorgular || [y.sorgu || y.ad]);
-        r.ad = y.ad; return r;
-      } catch (e) {
-        if (y.koordYedek) return { lat: y.koordYedek[0], lon: y.koordYedek[1], ad: y.ad + " (yaklaşık)" };
-        throw e;
-      }
+      try { const r = await cozAday(y.sorgular || [y.sorgu || y.ad]); r.ad = y.ad; return r; }
+      catch (e) { if (y.koordYedek) return { lat: y.koordYedek[0], lon: y.koordYedek[1], ad: y.ad + " (yaklaşık)" }; throw e; }
     }
   }
   return cozAday(adaylarUret(t));
 }
-// Serbest metinden kademeli arama adayları üret (sokak+no -> sade -> ...)
 function adaylarUret(metin) {
   let t = metin.trim();
   if (!/istanbul/i.test(t) && t.indexOf("İstanbul") < 0) t += ", İstanbul";
   const list = [t];
-  // "No:7", kapı no ve 5 haneli posta kodunu at -> daha genel hali
   const sade = t.replace(/\bno\s*[:.]?\s*\d+\w*/ig, "").replace(/\b\d{4,5}\b/g, "")
-    .replace(/\s*,\s*,+/g, ",").replace(/,\s*,/g, ",").replace(/\s{2,}/g, " ")
-    .replace(/^[\s,]+|[\s,]+$/g, "").trim();
+    .replace(/\s*,\s*,+/g, ",").replace(/,\s*,/g, ",").replace(/\s{2,}/g, " ").replace(/^[\s,]+|[\s,]+$/g, "").trim();
   if (sade && sade.toLowerCase() !== t.toLowerCase()) list.push(sade);
   return list;
 }
-// Adayları sırayla dene; ilk bulunanı döndür
 async function cozAday(adaylar) {
-  for (const q of adaylar) {
-    try { return await nominatim(q); } catch (e) { /* sonrakini dene */ }
-  }
+  for (const q of adaylar) { try { return await nominatim(q); } catch (e) { /* sonraki */ } }
   throw new Error("Adres bulunamadı: " + (adaylar[0] || ""));
 }
 async function nominatim(q) {
@@ -92,29 +80,14 @@ async function nominatim(q) {
   return { lat: parseFloat(arr[0].lat), lon: parseFloat(arr[0].lon), ad: (arr[0].display_name || q).split(",").slice(0, 2).join(",") };
 }
 
-// ---- Rota: OSRM ----
-async function rota(a, b, mod) {
-  const taban = OSRM[mod] || OSRM.araba;
-  const u = `${taban}/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson&steps=true&annotations=false`;
-  const j = await getJSON(u, 11000);
-  if (!j || j.code !== "Ok" || !j.routes || !j.routes.length) throw new Error("Rota bulunamadı");
-  const r = j.routes[0];
-  const adimlar = [];
-  for (const leg of r.legs || []) for (const st of leg.steps || []) adimlar.push(st);
-  return { mesafe: r.distance, sure: r.duration, geo: (r.geometry && r.geometry.coordinates) || [], adimlar };
-}
-
-// ---- Adım -> Türkçe tarif ----
+// ---- Adım -> Türkçe (OSRM için) ----
 const YON = { left: "sola", right: "sağa", "slight left": "hafif sola", "slight right": "hafif sağa", "sharp left": "keskin sola", "sharp right": "keskin sağa", straight: "düz", uturn: "U dönüşü yap" };
-function adimTR(st, son) {
+function adimTR(st) {
   const m = st.maneuver || {}, tip = m.type || "", yon = YON[m.modifier] || "", ad = st.name || "";
   const nerede = ad ? ` (${ad})` : "";
-  if (tip === "depart") return (ad ? ad + " üzerinde ilerle" : "Yola çık");
+  if (tip === "depart") return ad ? ad + " üzerinde ilerle" : "Yola çık";
   if (tip === "arrive") return "Vardın" + (ad ? " – " + ad : "");
-  if (tip === "roundabout" || tip === "rotary" || tip === "roundabout turn") {
-    const c = m.exit ? m.exit + ". çıkıştan çık" : "dönel kavşaktan çık";
-    return "Göbekte " + c + nerede;
-  }
+  if (tip === "roundabout" || tip === "rotary" || tip === "roundabout turn") return "Göbekte " + (m.exit ? m.exit + ". çıkıştan çık" : "çık") + nerede;
   if (tip === "end of road") return "Yol sonunda " + (yon || "devam et") + (yon ? " dön" : "") + nerede;
   if (tip === "new name" || tip === "continue") return (yon && yon !== "düz" ? yon + " devam et" : "Düz devam et") + nerede;
   if (tip === "merge") return (yon ? yon + " " : "") + "yola katıl" + nerede;
@@ -122,17 +95,69 @@ function adimTR(st, son) {
   if (tip === "on ramp") return "Bağlantı yoluna gir" + nerede;
   if (tip === "off ramp") return "Çıkışa gir" + nerede;
   if (tip === "turn") return (yon ? yon + " dön" : "Dön") + nerede;
-  // bilinmeyen
   return (yon ? yon + " " : "") + "devam et" + nerede;
 }
 function mesafeTR(m) { return m >= 1000 ? (m / 1000).toFixed(1).replace(".", ",") + " km" : Math.round(m) + " m"; }
 function sureTR(s) { const d = Math.round(s / 60); if (d < 60) return d + " dk"; return Math.floor(d / 60) + " sa " + (d % 60) + " dk"; }
 
-// ---- Kroki PNG önbelleği ----
-const CACHE = new Map();
-function cacheKoy(k, v) { CACHE.set(k, v); if (CACHE.size > 60) CACHE.delete(CACHE.keys().next().value); }
+// ---- Rota hesapla (trafik varsa Mapbox, yoksa OSRM) ----
+async function rotaHesapla(a, b, mod) {
+  if (MAPBOX_TOKEN && mod === "araba") {
+    try { return await rotaMapbox(a, b); } catch (e) { /* OSRM'e düş */ }
+  }
+  return rotaOSRM(a, b, mod);
+}
+async function rotaOSRM(a, b, mod) {
+  const taban = OSRM[mod] || OSRM.araba;
+  const u = `${taban}/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson&steps=true&alternatives=3`;
+  const j = await getJSON(u, 12000);
+  if (!j || j.code !== "Ok" || !j.routes || !j.routes.length) throw new Error("Rota bulunamadı");
+  const routes = j.routes.slice(0, 3).map((r) => {
+    const adimlar = [];
+    for (const leg of r.legs || []) for (const st of leg.steps || []) adimlar.push({ metin: adimTR(st), mesafe: st.distance || 0 });
+    return { mesafe: r.distance, sure: r.duration, geo: (r.geometry && r.geometry.coordinates) || [], adimlar };
+  });
+  return { trafik: false, routes };
+}
+async function rotaMapbox(a, b) {
+  const u = `https://api.mapbox.com/directions/v5/mapbox/driving-traffic/${a.lon},${a.lat};${b.lon},${b.lat}?alternatives=true&overview=full&geometries=geojson&steps=true&language=tr&access_token=${enc(MAPBOX_TOKEN)}`;
+  const j = await getJSON(u, 12000);
+  if (!j || j.code !== "Ok" || !j.routes || !j.routes.length) throw new Error("Rota bulunamadı (mb)");
+  const routes = j.routes.slice(0, 3).map((r) => {
+    const adimlar = [];
+    for (const leg of r.legs || []) for (const st of leg.steps || []) adimlar.push({ metin: (st.maneuver && st.maneuver.instruction) || "Devam et", mesafe: st.distance || 0 });
+    return { mesafe: r.distance, sure: r.duration, geo: (r.geometry && r.geometry.coordinates) || [], adimlar };
+  });
+  return { trafik: true, routes };
+}
 
-// ---- Harita linkleri (yedek) ----
+// ---- Kroki PNG ----
+const CACHE = new Map(); // rawKey -> {a,b,trafik,routes,ts}
+function cacheKoy(k, v) { CACHE.set(k, v); if (CACHE.size > 60) CACHE.delete(CACHE.keys().next().value); }
+function krokiCiz(geo) {
+  const W = 300, H = 300, pad = 18;
+  const im = png.raw(W, H);
+  png.fill(im, 0, 0, W, H, [230, 236, 240]);
+  if (!geo || geo.length < 2) return png.toPng(im);
+  let minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
+  for (const p of geo) { if (p[0] < minx) minx = p[0]; if (p[0] > maxx) maxx = p[0]; if (p[1] < miny) miny = p[1]; if (p[1] > maxy) maxy = p[1]; }
+  const dx = maxx - minx || 1e-6, dy = maxy - miny || 1e-6;
+  const sc = Math.min((W - 2 * pad) / dx, (H - 2 * pad) / dy);
+  const ox = (W - dx * sc) / 2, oy = (H - dy * sc) / 2;
+  const PX = (p) => [ox + (p[0] - minx) * sc, oy + (maxy - p[1]) * sc];
+  let prev = PX(geo[0]);
+  for (let i = 1; i < geo.length; i++) { const cur = PX(geo[i]); cizgi(im, prev[0], prev[1], cur[0], cur[1], [30, 110, 190], 3); prev = cur; }
+  const s = PX(geo[0]), e = PX(geo[geo.length - 1]);
+  png.daire(im, s[0], s[1], 6, [20, 150, 70]);
+  png.daire(im, e[0], e[1], 6, [200, 40, 50]);
+  return png.toPng(im);
+}
+function cizgi(im, x0, y0, x1, y1, c, w) {
+  const d = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0)));
+  for (let i = 0; i <= d; i++) { const t = i / d; png.fill(im, x0 + (x1 - x0) * t - (w >> 1), y0 + (y1 - y0) * t - (w >> 1), w, w, c); }
+}
+
+// ---- Yedek harita linkleri ----
 function yandexLink(a, b, rtt) { return `https://yandex.com.tr/harita/?mode=routes&rtext=${a.lat}%2C${a.lon}~${b.lat}%2C${b.lon}&rtt=${rtt}`; }
 function googleLink(a, b, mode) { return `https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lon}&destination=${b.lat},${b.lon}&travelmode=${mode}`; }
 
@@ -148,20 +173,23 @@ body{background:#10202a;color:#fff;font-family:Arial,sans-serif;padding:10px}
 .alt{font-size:12px;color:#9fc3e0;margin-bottom:10px;text-align:center}
 label{font-size:13px;color:#9fc3e0;display:block;margin:8px 0 3px}
 input[type=text]{width:100%;padding:11px;font-size:16px;border:0;border-radius:9px}
-.mod{margin:10px 0}
-.mod label{display:inline;margin-right:10px;font-size:15px;color:#fff}
+.mod{margin:10px 0}.mod label{display:inline;margin-right:10px;font-size:15px;color:#fff}
 button{width:100%;padding:14px;font-size:17px;font-weight:bold;border:0;border-radius:10px;background:#1d6fb0;color:#fff;margin-top:10px}
 .hizli{margin:14px 0 4px}
 .hbas{font-size:13px;color:#9fc3e0;border-top:1px solid #244763;padding-top:10px;margin-bottom:8px;font-weight:bold}
 .hizli a{display:block;background:#1b3447;color:#fff;text-decoration:none;border-radius:9px;padding:12px;margin-bottom:8px;font-size:16px;font-weight:bold;text-align:center}
 .kart{background:#17303f;border-radius:12px;padding:12px;margin-bottom:10px}
-.ozet{font-size:16px;font-weight:bold;text-align:center;margin-bottom:6px}
-.ozet .y{color:#ffd37a}
+.ozet{font-size:16px;font-weight:bold;text-align:center;margin-bottom:4px}.ozet .y{color:#ffd37a}
+.trafik{text-align:center;font-size:13px;margin-bottom:6px}
+.trafik.var{color:#7ee0a0}.trafik.yok{color:#f0b96b}
+.yollar a,.yollar .sec{display:block;text-decoration:none;color:#fff;border-radius:9px;padding:10px;margin-bottom:7px;font-size:15px}
+.yollar a{background:#1b3447}
+.yollar .sec{background:#1d6fb0;font-weight:bold}
+.yollar .hiz{color:#ffd37a;font-size:12px}
 table{width:100%;border-collapse:collapse}
 td{padding:9px 6px;border-top:1px solid #244763;font-size:15px;vertical-align:top}
 tr:first-child td{border-top:0}
-.no{color:#9fc3e0;width:26px;font-weight:bold}
-.ms{color:#9fc3e0;text-align:right;white-space:nowrap;font-size:13px}
+.no{color:#9fc3e0;width:26px;font-weight:bold}.ms{color:#9fc3e0;text-align:right;white-space:nowrap;font-size:13px}
 .kroki{display:block;margin:0 auto 10px;border-radius:10px;max-width:100%}
 .hata{background:#5a1b22;border-radius:10px;padding:12px;font-size:15px;line-height:1.5}
 .yedek a{display:block;background:#2a4a52;color:#fff;text-decoration:none;border-radius:9px;padding:11px;margin-top:8px;text-align:center;font-weight:bold}
@@ -169,15 +197,14 @@ tr:first-child td{border-top:0}
 .geri{display:inline-block;color:#9fc3e0;margin-top:12px;font-size:14px}
 </style></head><body>`;
 }
-
 function anaSayfa(nd, ny, mod) {
   let hizli = "";
-  const cift = [["ev", "okul", "🏠→🏫 Evden Okula"], ["okul", "ev", "🏫→🏠 Okuldan Eve"]];
-  for (const [a, b, et] of cift) hizli += `<a href="/git?nereden=${a}&nereye=${b}&mod=araba">${et}</a>`;
+  for (const [a, b, et] of [["ev", "okul", "🏠→🏫 Evden Okula"], ["okul", "ev", "🏫→🏠 Okuldan Eve"]])
+    hizli += `<a href="/git?nereden=${a}&nereye=${b}&mod=araba">${et}</a>`;
   const sec = (v) => (mod === v ? " checked" : "");
   return sayfaBas("Yol Tarifi") + `
 <div class="baslik">Yol Tarifi</div>
-<div class="alt">İstanbul içinde nereden nereye? Yaz, tarifi getir.</div>
+<div class="alt">İstanbul içinde nereden nereye? Alternatif yollar + süre.</div>
 <form method="GET" action="/git">
   <label>Nereden</label>
   <input type="text" name="nereden" value="${esc(nd)}" placeholder="Örn: Ev, Kadıköy iskele, Taksim">
@@ -189,122 +216,96 @@ function anaSayfa(nd, ny, mod) {
   </div>
   <button>Tarifi Getir</button>
 </form>
-<div class="hizli">
-  <div class="hbas">Hızlı seçenekler</div>
-  ${hizli}
-</div>
-<div class="not">İpucu: Kutuya "Ev" ya da "Okul" yazabilirsin. Toplu taşıma için sonuç sayfasındaki Yandex linkini kullan.</div>
+<div class="hizli"><div class="hbas">Hızlı seçenekler</div>${hizli}</div>
+<div class="not">İpucu: Kutuya "Ev" ya da "Okul" yazabilirsin. ${MAPBOX_TOKEN ? "Araba süresi trafik dahildir." : "Trafik için sonuçtaki Yandex linkini kullan."}</div>
 </body></html>`;
 }
-
 function hataSayfa(mesaj, a, b, mod) {
   let yedek = "";
-  if (a && b) {
-    yedek = `<div class="yedek">
+  if (a && b) yedek = `<div class="yedek">
       <a href="${googleLink(a, b, mod === "yurume" ? "walking" : "driving")}">Google Haritada aç</a>
-      <a href="${yandexLink(a, b, mod === "yurume" ? "pd" : "auto")}">Yandex Haritada aç</a>
+      <a href="${yandexLink(a, b, mod === "yurume" ? "pd" : "auto")}">Yandex (canlı trafik)</a>
     </div>`;
-  }
   return sayfaBas("Tarif") + `
 <div class="baslik">Yol Tarifi</div>
-<div class="hata">${esc(mesaj)}</div>
-${yedek}
+<div class="hata">${esc(mesaj)}</div>${yedek}
 <a class="geri" href="/">&larr; Başa dön</a>
 </body></html>`;
 }
-
-function sonucSayfa(a, b, mod, R, krokiKey) {
-  let satir = "", no = 0;
-  for (const st of R.adimlar) {
-    no++;
-    const t = adimTR(st, no === R.adimlar.length);
-    const ms = st.distance ? mesafeTR(st.distance) : "";
-    satir += `<tr><td class="no">${no}</td><td>${esc(t)}</td><td class="ms">${ms}</td></tr>`;
+function sonucSayfa(a, b, mod, data, sel, rawKey, nd, ny) {
+  const routes = data.routes;
+  let enHizli = 0; for (let i = 1; i < routes.length; i++) if (routes[i].sure < routes[enHizli].sure) enHizli = i;
+  // Yollar listesi
+  let yollar = "";
+  if (routes.length > 1) {
+    for (let i = 0; i < routes.length; i++) {
+      const r = routes[i];
+      const et = `Yol ${i + 1}${i === enHizli ? ' <span class="hiz">★ en hızlı</span>' : ""} — ${mesafeTR(r.mesafe)} · ${sureTR(r.sure)}`;
+      if (i === sel) yollar += `<div class="sec">${et}</div>`;
+      else yollar += `<a href="/git?nereden=${enc(nd)}&nereye=${enc(ny)}&mod=${mod}&r=${i}">${et}</a>`;
+    }
+    yollar = `<div class="kart yollar">${yollar}</div>`;
   }
+  const R = routes[sel];
+  let satir = "", no = 0;
+  for (const st of R.adimlar) { no++; satir += `<tr><td class="no">${no}</td><td>${esc(st.metin)}</td><td class="ms">${st.mesafe ? mesafeTR(st.mesafe) : ""}</td></tr>`; }
   const modAd = mod === "yurume" ? "🚶 Yürüme" : "🚗 Araba";
-  const kroki = krokiKey ? `<img class="kroki" src="/kroki?k=${enc(krokiKey)}" width="300" height="300" alt="kroki">` : "";
+  const trafikSatiri = mod === "yurume" ? "" : (data.trafik
+    ? `<div class="trafik var">🚦 Trafik dahil süre</div>`
+    : `<div class="trafik yok">Tahmini süre — trafik hariç</div>`);
+  const kroki = `<img class="kroki" src="/kroki?k=${enc(rawKey)}&r=${sel}" width="300" height="300" alt="kroki">`;
   return sayfaBas("Tarif") + `
 <div class="baslik">${esc(a.ad)} → ${esc(b.ad)}</div>
 <div class="kart">
   ${kroki}
   <div class="ozet">${modAd} · <span class="y">${mesafeTR(R.mesafe)}</span> · ${sureTR(R.sure)}</div>
+  ${trafikSatiri}
 </div>
+${yollar}
 <div class="kart"><table>${satir || '<tr><td>Adım yok</td></tr>'}</table></div>
-<div class="yedek">
-  <a href="${yandexLink(a, b, mod === "yurume" ? "pd" : "mt")}">${mod === "yurume" ? "Yandex'te yürüme" : "Yandex'te toplu taşıma"}</a>
-</div>
+<div class="yedek"><a href="${yandexLink(a, b, mod === "yurume" ? "pd" : "auto")}">Yandex'te canlı trafik / toplu taşıma</a></div>
 <a class="geri" href="/">&larr; Yeni tarif</a>
 </body></html>`;
 }
 
-// ---- Kroki çizimi (rota geometrisinden) ----
-function krokiCiz(geo) {
-  const W = 300, H = 300, pad = 18;
-  const im = png.raw(W, H);
-  png.fill(im, 0, 0, W, H, [230, 236, 240]); // açık zemin
-  if (!geo || geo.length < 2) { return png.toPng(im); }
-  let minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
-  for (const p of geo) { if (p[0] < minx) minx = p[0]; if (p[0] > maxx) maxx = p[0]; if (p[1] < miny) miny = p[1]; if (p[1] > maxy) maxy = p[1]; }
-  const dx = maxx - minx || 1e-6, dy = maxy - miny || 1e-6;
-  const sc = Math.min((W - 2 * pad) / dx, (H - 2 * pad) / dy);
-  const ox = (W - dx * sc) / 2, oy = (H - dy * sc) / 2;
-  const PX = (p) => [ox + (p[0] - minx) * sc, oy + (maxy - p[1]) * sc]; // y ters (kuzey yukarı)
-  // yol çizgisi
-  let prev = PX(geo[0]);
-  for (let i = 1; i < geo.length; i++) { const cur = PX(geo[i]); cizgi(im, prev[0], prev[1], cur[0], cur[1], [30, 110, 190], 3); prev = cur; }
-  // başlangıç (yeşil) / bitiş (kırmızı)
-  const s = PX(geo[0]), e = PX(geo[geo.length - 1]);
-  png.daire(im, s[0], s[1], 6, [20, 150, 70]);
-  png.daire(im, e[0], e[1], 6, [200, 40, 50]);
-  return png.toPng(im);
-}
-function cizgi(im, x0, y0, x1, y1, c, w) {
-  const d = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0)));
-  for (let i = 0; i <= d; i++) { const t = i / d; png.fill(im, x0 + (x1 - x0) * t - (w >> 1), y0 + (y1 - y0) * t - (w >> 1), w, w, c); }
-}
-
 // ---------- Handler ----------
 const handler = async (req, res) => {
-  const pu = url.parse(req.url, true);
-  const yol = pu.pathname;
-  const q = pu.query || {};
+  const pu = url.parse(req.url, true), yol = pu.pathname, q = pu.query || {};
   const html = (s, code = 200) => { res.writeHead(code, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" }); res.end(s); };
   if (yol === "/favicon.ico") { res.writeHead(204); return res.end(); }
 
-  // Kroki resmi
   if (yol === "/kroki") {
-    const c = CACHE.get(String(q.k || ""));
-    const buf = krokiCiz(c ? c.geo : null);
+    const d = CACHE.get(String(q.k || "")); const r = parseInt(q.r || "0", 10) || 0;
+    const geo = d && d.routes && d.routes[r] ? d.routes[r].geo : null;
     res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "max-age=600" });
-    return res.end(buf);
+    return res.end(krokiCiz(geo));
   }
 
-  // Tarif
   if (yol === "/git") {
     const nd = (q.nereden || "").toString(), ny = (q.nereye || "").toString();
     const mod = q.mod === "yurume" ? "yurume" : "araba";
+    const sel = Math.max(0, parseInt(q.r || "0", 10) || 0);
     if (!nd.trim() || !ny.trim()) return html(anaSayfa(nd, ny, mod));
-    let a, b;
-    try {
-      [a, b] = await Promise.all([coz(nd), coz(ny)]);
-    } catch (e) {
-      return html(hataSayfa("Adres bulunamadı: " + (e.message || e) + ". Daha açık yaz (örn. ilçe ekle).", null, null, mod));
+    const rawKey = `${nd.toLowerCase().trim()}|${ny.toLowerCase().trim()}|${mod}`;
+    let data = CACHE.get(rawKey);
+    if (!data) {
+      let a, b;
+      try { a = await coz(nd); b = await coz(ny); }
+      catch (e) { return html(hataSayfa("Adres bulunamadı: " + (e.message || e) + ". Daha açık yaz (ilçe ekle).", null, null, mod)); }
+      try {
+        const R = await rotaHesapla(a, b, mod);
+        data = { a, b, trafik: R.trafik, routes: R.routes, ts: Date.now() };
+        cacheKoy(rawKey, data);
+      } catch (e) { return html(hataSayfa("Rota şu an alınamadı (" + (e.message || e) + "). Servis yoğun olabilir; yedek haritayı dene:", a, b, mod)); }
     }
-    try {
-      const R = await rota(a, b, mod);
-      const key = `${a.lat},${a.lon};${b.lat},${b.lon};${mod}`;
-      cacheKoy(key, { geo: R.geo, ts: Date.now() });
-      return html(sonucSayfa(a, b, mod, R, key));
-    } catch (e) {
-      return html(hataSayfa("Rota şu an alınamadı (" + (e.message || e) + "). İnternet/servis yoğun olabilir. Yedek haritayı deneyebilirsin:", a, b, mod));
-    }
+    const selIdx = Math.min(sel, data.routes.length - 1);
+    return html(sonucSayfa(data.a, data.b, mod, data, selIdx, rawKey, nd, ny));
   }
 
-  // Ana sayfa
   return html(anaSayfa("", "", "araba"));
 };
 
 if (require.main === module) {
   const PORT = process.env.PORT || 3006;
-  http.createServer(handler).listen(PORT, () => console.log(`Navigasyon: http://localhost:${PORT}`));
+  http.createServer(handler).listen(PORT, () => console.log(`Navigasyon: http://localhost:${PORT}  (trafik: ${MAPBOX_TOKEN ? "açık" : "kapalı"})`));
 } else module.exports = handler;
